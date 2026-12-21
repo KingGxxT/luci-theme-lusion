@@ -1152,6 +1152,21 @@ body.ls-body .btn.important {
 	color: #fff !important;
 	box-shadow: 0 6px 16px rgba(91, 124, 250, .3);
 }
+body.ls-body .cbi-button-apply:hover,
+body.ls-body .cbi-button-save:hover,
+body.ls-body .cbi-button-positive:hover,
+body.ls-body .cbi-button-add:hover,
+body.ls-body .btn.primary:hover,
+body.ls-body .btn.important:hover {
+	background: var(--ls-grad);
+	filter: brightness(1.07) saturate(1.05);
+	color: #fff !important;
+	box-shadow: 0 8px 20px rgba(91, 124, 250, .38);
+}
+body.ls-body .btn:disabled:hover,
+body.ls-body .cbi-button:disabled:hover,
+body.ls-body .btn.disabled:hover,
+body.ls-body .cbi-button.disabled:hover { background: var(--ls-chip-bg); }
 body.ls-body .cbi-button-negative,
 body.ls-body .cbi-button-reset,
 body.ls-body .cbi-button-remove { color: var(--ls-red) !important; }
