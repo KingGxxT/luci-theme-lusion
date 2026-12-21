@@ -84,14 +84,19 @@ wget -qO- https://raw.githubusercontent.com/cheneylaw/luci-theme-lusion/main/ins
 
 安装完成后：**强制刷新浏览器（Ctrl+F5）并重新登录一次 LuCI**，进入 `系统 → Lusion 主页` 或直接访问 `/cgi-bin/luci/admin/lusion/overview`。
 
-### 方式二：手动 opkg 安装
+### 方式二：手动安装（opkg / apk）
 
-在 [Releases](https://github.com/cheneylaw/luci-theme-lusion/releases) 页面下载 `luci-theme-lusion_<ver>-1_all.ipk` 传到路由器 `/tmp`：
+在 [Releases](https://github.com/cheneylaw/luci-theme-lusion/releases) 页面下载对应安装包传到路由器 `/tmp`：
 
 ```sh
-opkg install /tmp/luci-theme-lusion_0.1.0-1_all.ipk
-# apk 固件或无 opkg 时：
-tar -xzf lusion-files-v0.1.0.tar.gz -C /
+# opkg 固件（OpenWrt 24.10 及更早）
+opkg install /tmp/luci-theme-lusion_0.1.3-1_all.ipk
+
+# apk 固件（OpenWrt 25.12+ / ZWRT 25.12 等，未签名本地包需 --allow-untrusted）
+apk add --allow-untrusted /tmp/luci-theme-lusion-0.1.3-r1.apk
+
+# 或直接解压文件包
+tar -xzf lusion-files-v0.1.3.tar.gz -C /
 /etc/uci-defaults/85_luci-theme-lusion
 rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache; /etc/init.d/rpcd reload; /etc/init.d/uhttpd restart
 ```
@@ -213,13 +218,13 @@ luci-theme-lusion/
 ## 🛠 从源码构建
 
 ```sh
-./scripts/build-ipk.py     # 生成 dist/*.ipk、dist/lusion-files-v<ver>.tar.gz、SHA256SUMS（需要 python3）
+APK_BIN=/path/to/apk ./scripts/build-ipk.py   # 生成 dist/*.ipk、dist/*.apk、dist/lusion-files-v<ver>.tar.gz、SHA256SUMS（需要 python3；apk 需 apk-tools 3.x 的 host 版 apk，PATH 已有 apk 时可省略 APK_BIN）
 ```
 
 发布新版本流程：
 
 1. 修改 `root/usr/share/lusion/version` 与 `Makefile` 中的 `PKG_VERSION`（按里程碑设定版本号，例如 `0.1.3`）；
-2. 打 tag 并推送，GitHub Actions（如有）或本地 `./scripts/build-ipk.py` 生成产物后上传到 Release（需同时上传带版本号文件名与 `*_latest_*` 文件名各一份）。
+2. 打 tag 并推送，GitHub Actions（如有）或本地 `./scripts/build-ipk.py` 生成产物后上传到 Release（需上传带版本号的 `.ipk` / `.apk` / `lusion-files-*.tar.gz`，以及对应的 `*_latest_*` 文件名和 `SHA256SUMS`）。
 
 ---
 

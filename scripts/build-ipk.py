@@ -4,14 +4,18 @@ Lusion — build an OpenWrt .ipk (opkg) from this repository without the SDK.
 
 Outputs (in ./dist):
   luci-theme-lusion_<version>-<release>_all.ipk
-  lusion-files-v<version>.tar.gz      (data.tar.gz payload, for apk/file-mode installs)
+  luci-theme-lusion-<version>-r<release>.apk  (requires apk-tools 3.x; APK_BIN or apk in PATH)
+  lusion-files-v<version>.tar.gz      (data.tar.gz payload, for file-mode installs)
   SHA256SUMS
 """
 import hashlib
 import io
 import os
+import shutil
+import subprocess
 import sys
 import tarfile
+import tempfile
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -146,6 +150,114 @@ Description: Lusion - glass-style LuCI theme (dashboard, PON optical module, mob
     return buf.getvalue()
 
 
+def build_apk(items, files_list):
+    """Build an APKv3 package with the host apk-tools 3.x binary if available."""
+    apk_bin = os.environ.get("APK_BIN") or shutil.which("apk")
+    if not apk_bin or not os.path.isfile(apk_bin):
+        print("skip .apk (apk-tools 3.x not found; set APK_BIN=/path/to/apk to enable)")
+        return None
+
+    stage = tempfile.mkdtemp(prefix="lusion-apk-")
+    sdir = tempfile.mkdtemp(prefix="lusion-apk-scripts-")
+    try:
+        os.chmod(stage, 0o755)
+        os.chmod(sdir, 0o755)
+        for dest, src, mode in items:
+            out = os.path.join(stage, dest)
+            os.makedirs(os.path.dirname(out), exist_ok=True)
+            shutil.copyfile(src, out)
+            os.chmod(out, int(mode, 8))
+        for dp, _, _ in os.walk(stage):
+            os.chmod(dp, 0o755)
+
+        os.makedirs(os.path.join(stage, "usr/share/lusion"), exist_ok=True)
+        with open(os.path.join(stage, "usr/share/lusion/files.list"), "w") as fh:
+            fh.write(files_list)
+
+        all_files = []
+        for dp, _, fns in os.walk(stage):
+            for fn in fns:
+                rel = os.path.relpath(os.path.join(dp, fn), stage).replace(os.sep, "/")
+                all_files.append("/" + rel)
+
+        pkgmeta = os.path.join(stage, "lib/apk/packages")
+        os.makedirs(pkgmeta, exist_ok=True)
+        with open(os.path.join(pkgmeta, PKG + ".list"), "w") as fh:
+            fh.write("\n".join(sorted(all_files)) + "\n")
+
+        conf = "/etc/config/lusion"
+        with open(os.path.join(pkgmeta, PKG + ".conffiles"), "w") as fh:
+            fh.write(conf + "\n")
+        with open(os.path.join(stage, conf.lstrip("/")), "rb") as fh:
+            conf_hash = hashlib.sha256(fh.read()).hexdigest()
+        with open(os.path.join(pkgmeta, PKG + ".conffiles_static"), "w") as fh:
+            fh.write(f"{conf} {conf_hash}\n")
+
+        post_body = POSTINST.split("\n", 1)[1]
+        header_body = (
+            '#!/bin/sh\n'
+            '[ "${IPKG_NO_SCRIPT}" = "1" ] && exit 0\n'
+            '[ -s ${IPKG_INSTROOT}/lib/functions.sh ] || exit 0\n'
+            '. ${IPKG_INSTROOT}/lib/functions.sh\n'
+            'export root="${IPKG_INSTROOT}"\n'
+            'export pkgname="%s"\n'
+            'add_group_and_user\n'
+            'default_postinst\n' % PKG
+        )
+        post_upgrade = "#!/bin/sh\nexport PKG_UPGRADE=1\n" + header_body.split("\n", 1)[1] + post_body
+        pre_deinstall = (
+            '#!/bin/sh\n'
+            '[ -s "${IPKG_INSTROOT}/lib/functions.sh" ] || exit 0\n'
+            '. ${IPKG_INSTROOT}/lib/functions.sh\n'
+            'export root="${IPKG_INSTROOT}"\n'
+            'export pkgname="%s"\n'
+            'default_prerm\n' % PKG
+        )
+        scripts = {
+            "post-install": header_body + post_body,
+            "post-upgrade": post_upgrade,
+            "pre-deinstall": pre_deinstall,
+            "post-deinstall": POSTRM,
+        }
+        script_paths = {}
+        for name, body in scripts.items():
+            path = os.path.join(sdir, name)
+            with open(path, "w") as fh:
+                fh.write(body)
+            os.chmod(path, 0o755)
+            script_paths[name] = path
+
+        apk_version = f"{VERSION}-r{RELEASE}"
+        apk_name = f"{PKG}-{apk_version}.apk"
+        apk_path = os.path.join(DIST, apk_name)
+        cmd = [
+            apk_bin, "mkpkg",
+            "--info", f"name:{PKG}",
+            "--info", f"version:{apk_version}",
+            "--info", "tags:openwrt:section=luci",
+            "--info", "description:Lusion - glass-style LuCI theme (dashboard, PON optical module, mobile dock)",
+            "--info", "arch:noarch",
+            "--info", "license:Apache-2.0",
+            "--info", "origin:https://github.com/cheneylaw/luci-theme-lusion",
+            "--info", "url:https://github.com/cheneylaw/luci-theme-lusion",
+            "--info", "maintainer:cheneylaw <https://github.com/cheneylaw>",
+            "--info", "depends:libc luci-base",
+        ]
+        for name in ("post-install", "post-upgrade", "pre-deinstall", "post-deinstall"):
+            cmd += ["--script", f"{name}:{script_paths[name]}"]
+        cmd += ["--files", stage, "--output", apk_path]
+
+        if getattr(os, "geteuid", lambda: 1)() != 0 and shutil.which("unshare"):
+            cmd = ["unshare", "-r"] + cmd
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        if r.returncode != 0:
+            raise SystemExit(f"apk mkpkg failed ({r.returncode}): {r.stderr.strip()}")
+        return apk_path
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
+        shutil.rmtree(sdir, ignore_errors=True)
+
+
 def ar_member(name, data):
     hdr = f"{name:<16}{int(time.time()):<12}{0:<6}{0:<6}{'100644':<8}{len(data):<10}`\n".encode()
     out = hdr + data
@@ -179,14 +291,21 @@ def main():
     with open(files_path, "wb") as fh:
         fh.write(data_tar)
 
+    apk_path = build_apk(items, files_list)
+
     sums = {}
-    for p in (ipk_path, files_path):
+    outputs = [ipk_path, files_path]
+    if apk_path:
+        outputs.insert(1, apk_path)
+    for p in outputs:
         sums[os.path.basename(p)] = hashlib.sha256(open(p, "rb").read()).hexdigest()
     with open(os.path.join(DIST, "SHA256SUMS"), "w") as fh:
         for n, h in sums.items():
             fh.write(f"{h}  {n}\n")
 
     print(f"built {ipk_path} ({os.path.getsize(ipk_path)} bytes, {len(rels)} files)")
+    if apk_path:
+        print(f"built {apk_path} ({os.path.getsize(apk_path)} bytes)")
     print(f"built {files_path} ({os.path.getsize(files_path)} bytes)")
     for n, h in sums.items():
         print(f"  {h}  {n}")
