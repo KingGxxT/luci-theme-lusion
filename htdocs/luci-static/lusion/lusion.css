@@ -1476,6 +1476,7 @@ body.ls-body .cbi-tabmenu {
 	margin: 0 0 14px;
 	display: inline-flex;
 	flex-wrap: wrap;
+	max-width: 100%;
 }
 body.ls-body .tabs > li,
 body.ls-body .cbi-tabmenu > li {
@@ -1485,6 +1486,8 @@ body.ls-body .cbi-tabmenu > li {
 	border-radius: 9px;
 	background: transparent;
 	color: var(--ls-text-2);
+	max-width: none;
+	flex: 0 0 auto;
 }
 body.ls-body .tabs > li > a,
 body.ls-body .cbi-tabmenu > li > a {
@@ -1494,6 +1497,18 @@ body.ls-body .cbi-tabmenu > li > a {
 	color: inherit;
 	font-weight: 600;
 	font-size: 13px;
+	overflow: visible;
+	text-overflow: clip;
+}
+body.ls-body .cbi-tab-descr { margin: 2px 0 14px; }
+body.ls-body .cbi-tab-descr h4 {
+	margin: 0;
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--ls-text-2);
+}
+body.ls-body .cbi-section:has(> .cbi-section-node:only-child > .cbi-value[data-widget="CBI.HiddenValue"]:only-child) {
+	display: none;
 }
 body.ls-body .tabs > li.active,
 body.ls-body .cbi-tabmenu > li.cbi-tab { background: var(--ls-grad); }
