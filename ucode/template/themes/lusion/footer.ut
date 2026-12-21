@@ -1,0 +1,38 @@
+{#
+ Lusion — footer template (Apache-2.0)
+-#}
+
+{%
+	import { readfile } from 'fs';
+	let lusion_version = trim(readfile('/usr/share/lusion/version') ?? '');
+	if (!match(lusion_version, /^[0-9A-Za-z._-]{1,40}$/))
+		lusion_version = 'dev';
+-%}
+
+		{% if (!blank_page): %}
+				</div>
+				<div class="ls-footer">
+					<span>
+						Powered by
+						<a href="https://github.com/openwrt/luci" target="_blank" rel="noreferrer">{{ version.luciname }} ({{ version.luciversion }})</a>
+						·
+						<a href="{{ entityencode(version.disturl ?? '#', true) }}" target="_blank" rel="noreferrer">
+							{{ version.distname }} {{ version.distversion }}{% if (version.distrevision): %} ({{ version.distrevision }}){% endif %}
+						</a>
+						·
+						<a href="https://github.com/cheneylaw/luci-theme-lusion" target="_blank" rel="noreferrer">Lusion v{{ lusion_version }}</a>
+						{% if (lua_active): %}
+						· {{ _('Lua compatibility mode active') }}
+						{% endif %}
+					</span>
+				</div>
+			</main>
+		</div>
+
+		<nav class="ls-dock" id="ls-dock" aria-label="分组导航"></nav>
+
+		<script src="{{ media }}/lusion.js?v={{ lusion_version }}"></script>
+		<script>L.require('menu-lusion')</script>
+		{% endif %}
+	</body>
+</html>

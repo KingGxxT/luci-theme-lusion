@@ -1,0 +1,230 @@
+# Lusion — 毛玻璃风格 LuCI 主题
+
+> 融合 [MaoFan（猫点饭）](https://github.com/huladabang/luci-theme-maofan) 的柔和卡片 / 移动端体验 与 [Carbon](https://github.com/mrjoechen/luci-theme-carbon) 的极简悬浮侧栏 / 深浅色体系，为 OpenWrt / ImmortalWrt（23.05+ ucode LuCI）打造的现代主题。
+
+- 当前版本：**v0.1.0**（版本规则：`v0.1.0` → `v0.1.1` → `v0.1.2` …，每次更新只让最后一位 +1）
+- 作者：[@cheneylaw](https://github.com/cheneylaw)
+- 协议：[Apache-2.0](LICENSE)
+
+---
+
+## ✨ 特性一览
+
+| 模块 | 说明 |
+| --- | --- |
+| **首页仪表盘** | Hero 横幅 + 4 张 KPI（实时下载 / 上传 / 连接数 / 在线终端）+ 实时流量面积图 + 系统资源环形仪表 + 客户端列表 + 上网信息 + **PON 光模块** + 物理接口 |
+| **卡片折叠** | 流量、资源、客户端、上网信息、PON、物理接口卡片右上角有 `− / +` 圆形按钮，点击收起 / 展开（状态记忆在浏览器 localStorage）；顶部速率卡与 KPI 固定展开 |
+| **PON 光模块自适应** | 仅当设备是带 PON 口的光猫时显示 PON 卡片（状态胶囊 `O5·已注册`、接入模式、收光/发光功率、光衰、温度、电压、信号条）；普通设备完全不渲染、不占位 |
+| **PC 侧栏** | 悬浮毛玻璃圆角侧栏（248px），平铺列出固件菜单树里的全部分组，默认全部展开，点击分组标题折叠 / 展开二级菜单（状态持久化）；带面包屑顶栏与胶囊语言切换 |
+| **移动端** | 顶部「菜单」胶囊按钮 → 滑出毛玻璃分组面板（可展开二级菜单）；底部 dock 栏**按固件实际菜单元数据动态生成**（主页 + 固件分组，固件没有「服务」「VPN」分组时自动不显示） |
+| **深浅主题** | 靛蓝 `#5b7cfa` → 紫罗兰 `#8b5cf6` 强调色；`auto / light / dark` 三态切换；数据语义色：橙=下载、青=上传、绿=正常 |
+| **登录页** | 全屏渐变壁纸 + 居中毛玻璃卡片，支持切换壁纸、密码显隐、深浅切换 |
+| **原生控件适配** | 基于 LuCI 官方结构（bootstrap 兼容层），常规设置页、表单、表格、弹窗均为 Lusion 风格 |
+
+---
+
+## 📸 界面预览
+
+| PC 深色 | PC 浅色 |
+| --- | --- |
+| ![dark](docs/images/dashboard-dark.jpg) | ![light](docs/images/dashboard-light.jpg) |
+
+| 移动端（分组 dock） | 登录页 |
+| --- | --- |
+| ![mobile](docs/images/mobile.jpg) | ![login](docs/images/login.jpg) |
+
+| 二级设置页 |
+| --- |
+| ![settings](docs/images/settings.jpg) |
+
+> 图片为设计稿（基于示例数据渲染）；实际数据来自设备实时状态。PON 卡片、折叠按钮、移动端菜单与侧栏折叠均已实现在代码中。
+
+---
+
+## 🚀 安装
+
+### 方式一：一行脚本安装（推荐）
+
+在路由器 SSH 中执行：
+
+```sh
+wget -qO- https://raw.githubusercontent.com/cheneylaw/luci-theme-lusion/main/install.sh | sh
+```
+
+如果固件没有 `wget` 或需要强制走 HTTPS，可先下载再执行：
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/cheneylaw/luci-theme-lusion/main/install.sh -o /tmp/install.sh
+sh /tmp/install.sh
+```
+
+脚本会：解析最新 Release → 下载 `luci-theme-lusion_<ver>-1_all.ipk` → 用 `opkg` 安装（如果固件用 `apk` 或无 `opkg`，自动改为解包 `lusion-files-v<ver>.tar.gz` 到 `/`）→ 注册主题并切为默认 → 清理 LuCI 缓存并重载 `rpcd`。
+
+常用参数：
+
+| 参数 | 作用 |
+| --- | --- |
+| `--version v0.1.0` | 安装指定版本（默认 latest） |
+| `--files` | 跳过 `opkg`，直接以文件方式覆盖安装（适用于 apk 固件的 ImmortalWrt 24.10+/25.x，或想重装相同版本时） |
+| `--no-enable` | 只安装 / 升级，不切换当前主题（之后可在 系统 → 系统 → 语言和界面 中选择 Lusion） |
+| `--uninstall` | 卸载 Lusion 并把主题切回 bootstrap / argon |
+
+示例：
+
+```sh
+# 指定版本
+wget -qO- https://raw.githubusercontent.com/cheneylaw/luci-theme-lusion/main/install.sh | sh -s -- --version v0.1.0
+
+# 文件方式覆盖安装 / 重装
+wget -qO- https://raw.githubusercontent.com/cheneylaw/luci-theme-lusion/main/install.sh | sh -s -- --files
+
+# 卸载
+wget -qO- https://raw.githubusercontent.com/cheneylaw/luci-theme-lusion/main/install.sh | sh -s -- --uninstall
+```
+
+安装完成后：**强制刷新浏览器（Ctrl+F5）并重新登录一次 LuCI**，进入 `系统 → Lusion 主页` 或直接访问 `/cgi-bin/luci/admin/lusion/overview`。
+
+### 方式二：手动 opkg 安装
+
+在 [Releases](https://github.com/cheneylaw/luci-theme-lusion/releases) 页面下载 `luci-theme-lusion_<ver>-1_all.ipk` 传到路由器 `/tmp`：
+
+```sh
+opkg install /tmp/luci-theme-lusion_0.1.0-1_all.ipk
+# apk 固件或无 opkg 时：
+tar -xzf lusion-files-v0.1.0.tar.gz -C /
+/etc/uci-defaults/85_luci-theme-lusion
+rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache; /etc/init.d/rpcd reload; /etc/init.d/uhttpd restart
+```
+
+### 方式三：集成到自建固件源码
+
+```sh
+cd package/luci-themes   # 或 feeds/luci/themes 对应目录
+git clone https://github.com/cheneylaw/luci-theme-lusion.git
+```
+
+然后 `make menuconfig` → `LuCI → Themes → luci-theme-lusion` 选中即可（`Makefile` 已按 OpenWrt 包规范编写，含 `postinst/postrm/conffiles`）。
+
+---
+
+## ⚙️ 配置
+
+配置文件：`/etc/config/lusion`
+
+```uci
+config main 'main'
+	option brand_title ''            # 侧栏 / 登录页品牌名，留空则显示 设备主机名
+	option theme_default 'auto'      # 默认主题模式: auto | light | dark
+	option wallpaper_url ''          # 登录页壁纸地址（留空则自动使用内置渐变或本地目录）
+	option pon 'auto'                # PON 卡片: auto（自动探测）| 1（强制显示）| 0（关闭）
+```
+
+修改后执行 `uci commit lusion` 并刷新页面。
+
+- **自定义登录页壁纸**：将图片命名为 `bg.jpg`（或 `bg.jpeg / bg.png / bg.webp`，最多可放 `bg-1.jpg` … `bg-6.jpg` 多张随机轮换）放到 `/www/luci-static/lusion/background/`，或设置 `wallpaper_url` 指向外链图片。升级时该目录会被保留（`/lib/upgrade/keep.d/luci-theme-lusion`）。
+- **自定义品牌名**：`uci set lusion.main.brand_title='MyRouter' && uci commit lusion`。
+
+---
+
+## 🔌 PON 光模块数据来源
+
+首页的 PON 卡片由 `/usr/libexec/lusion-pon` 输出 JSON 驱动，按以下优先级取数：
+
+1. **`/etc/lusion/pon-hook.sh`**（可执行）：固件专用采集脚本，直接输出一行 JSON —— 推荐给中兴 / 华为 / 猫棒等有自家 PON 查询工具（如 `pon_cli`、`zte_pon`、`onu` 等）的固件；
+2. `/tmp/lusion/pon.json`：由守护进程 / 定时任务刷新的易失数据；
+3. `/etc/lusion/pon.json`：手动写入的静态数据；
+4. **自动探测**：检测 `/sys/class/net/pon*|gpon*|epon*` 或 `/sys/class/pon*`，仅判断「是否存在 PON 设备」（此时卡片只显示已探测到 PON 模块，数值显示 `—`）；
+5. `uci get lusion.main.pon`：`auto` / `1`（强制显示）/ `0`（关闭）。
+
+JSON 字段（除 `present` 外均可选）：
+
+```json
+{"present":true,"state":"O5","mode":"XGS-PON","rx":-18.6,"tx":2.4,"temp":46,"voltage":3.3,"vendor":"ZTE","model":"F7607P"}
+```
+
+- `rx` / `tx` 单位 dBm，光衰由前端计算为 `tx − rx`；
+- `temp` 单位 °C，`voltage` 单位 V；
+- 普通路由器（无 PON 口且未配置 hook/JSON）时脚本返回 `{"present":false,...}`，首页**不会渲染 PON 卡片**。
+
+`/etc/lusion/pon-hook.sh` 示例（以某固件 `pon_cli` 输出 `Rx:-18.6 dBm Tx:2.4 dBm Temp:46` 为例）：
+
+```sh
+#!/bin/sh
+# 读取 PON 光模块状态并以 Lusion JSON 输出
+OUT=$(pon_cli optstat 2>/dev/null)
+[ -z "$OUT" ] && { echo '{"present":false}'; exit 0; }
+RX=$(echo "$OUT" | sed -n 's/.*Rx:\([-0-9.]*\).*/\1/p')
+TX=$(echo "$OUT" | sed -n 's/.*Tx:\([-0-9.]*\).*/\1/p')
+TMP=$(echo "$OUT" | sed -n 's/.*Temp:\([-0-9.]*\).*/\1/p')
+STATE=$(pon_cli state 2>/dev/null || echo O5)
+printf '{"present":true,"state":"%s","mode":"XGS-PON","rx":%s,"tx":%s,"temp":%s,"source":"hook"}\n' \
+	"$STATE" "${RX:-0}" "${TX:-0}" "${TMP:-0}"
+```
+
+```sh
+chmod +x /etc/lusion/pon-hook.sh
+```
+
+---
+
+## 🎨 主题定制（颜色变量）
+
+`htdocs/luci-static/lusion/lusion.css` 顶部定义了设计 token（`--bg`、`--panel`、`--accent`、`--accent-2`、`--down`、`--up`、`--ok` 等），分别提供深色（默认）与 `[data-theme="light"]` 浅色取值，改一处即可换肤。
+
+---
+
+## 🗂 仓库结构
+
+```
+luci-theme-lusion/
+├── Makefile                                   # OpenWrt 包定义（SDK 编译用）
+├── install.sh                                 # 一键安装 / 升级 / 卸载脚本
+├── scripts/build-ipk.py                       # 无 SDK 环境构建 .ipk / files.tar.gz
+├── htdocs/luci-static/
+│   ├── lusion/                                # 静态资源（base.css、lusion.css、lusion.js、logo.svg）
+│   └── resources/
+│       ├── menu-lusion.js                     # 侧栏 / 移动菜单 / dock / 面包屑 / 语言切换
+│       └── view/lusion/overview.js            # 首页仪表盘 LuCI 视图
+├── ucode/template/themes/lusion/
+│   ├── header.ut / footer.ut                  # 页面骨架
+│   └── sysauth.ut                             # 登录页
+├── root/
+│   ├── etc/config/lusion                      # UCI 配置
+│   ├── etc/uci-defaults/85_luci-theme-lusion  # 首次安装：注册并启用主题
+│   ├── usr/libexec/lusion-pon                 # PON 探测脚本
+│   ├── usr/share/luci/menu.d/luci-theme-lusion.json      # 隐藏入口 admin/lusion/overview
+│   ├── usr/share/rpcd/acl.d/luci-theme-lusion.json       # 首页所需 ubus / file 权限
+│   ├── usr/share/lusion/version               # 当前版本号
+│   └── lib/upgrade/keep.d/luci-theme-lusion   # 升级保留配置与壁纸
+└── docs/images/                               # 设计稿
+```
+
+---
+
+## 🛠 从源码构建
+
+```sh
+./scripts/build-ipk.py     # 生成 dist/*.ipk、dist/lusion-files-v<ver>.tar.gz、SHA256SUMS（需要 python3）
+```
+
+发布新版本流程：
+
+1. 修改 `root/usr/share/lusion/version` 与 `Makefile` 中的 `PKG_VERSION`（最后一位 +1，例如 `0.1.1`）；
+2. 打 tag `v0.1.1` 并推送，GitHub Actions（如有）或本地 `./scripts/build-ipk.py` 生成产物后上传到 Release（需同时上传带版本号文件名与 `*_latest_*` 文件名各一份）。
+
+---
+
+## 📝 当前版本说明（v0.1.0）
+
+- 首页流量图为**页面打开后的实时采样曲线**（15 分钟窗口），暂无「今日 / 7 天」历史统计与 NAT 类型探测；
+- 已在 OpenWrt 23.05+ / ImmortalWrt 24.10 的 ucode LuCI 架构下编写，尚未覆盖 18.06 / 19.07（Lua LuCI）；
+- 需要 `luci-base`（提供 ucode 模板引擎与 LuCI JS 运行时）；
+- 首次切换主题后请**强制刷新**浏览器缓存并重新登录，否则可能看到旧样式或旧菜单。
+
+---
+
+## 📄 许可与致谢
+
+- 本项目基于 [Apache License 2.0](LICENSE) 发布；
+- `htdocs/luci-static/lusion/base.css` 取自 OpenWrt LuCI 官方 `luci-theme-bootstrap`（Apache-2.0），仅用于原生控件结构兼容；
+- 设计灵感来自 [luci-theme-maofan](https://github.com/huladabang/luci-theme-maofan) 与 [luci-theme-carbon](https://github.com/mrjoechen/luci-theme-carbon)。
