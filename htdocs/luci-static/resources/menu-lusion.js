@@ -512,6 +512,15 @@ return baseclass.extend({
 	/* ---------- installed theme switcher ---------- */
 
 	initTheme: function () {
+		/* remove the cache-busting marker after a forced theme refresh */
+		try {
+			var u = new URL(window.location.href);
+			if (u.searchParams.has('_ls_theme_refresh')) {
+				u.searchParams.delete('_ls_theme_refresh');
+				window.history.replaceState(null, '', u.pathname + u.search + u.hash);
+			}
+		} catch (e) {}
+
 		var wrap = document.querySelector('#ls-theme-picker');
 		if (!wrap)
 			return;
@@ -628,7 +637,25 @@ return baseclass.extend({
 			setOpen(false);
 			callUciSet('luci', 'main', { mediaurlbase: path })
 				.then(function () { return callUciCommit('luci'); })
-				.then(function () { window.location.reload(); })
+				.then(function () {
+					/* POST to the current URL forces a network reload without cache
+					   and keeps the address bar clean */
+					try {
+						var form = document.createElement('form');
+						form.method = 'post';
+						form.action = window.location.href.split('#')[0];
+						form.style.display = 'none';
+						var token = document.createElement('input');
+						token.type = 'hidden';
+						token.name = '_lusion_theme_refresh';
+						token.value = String(Date.now());
+						form.appendChild(token);
+						document.body.appendChild(form);
+						form.submit();
+					} catch (e) {
+						window.location.reload();
+					}
+				})
 				.catch(function () {
 					wrap.classList.remove('switching');
 					btn.disabled = false;
