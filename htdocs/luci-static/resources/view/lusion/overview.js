@@ -105,9 +105,9 @@ function parseMeminfo(text) {
 	});
 	if (!v.MemTotal) return null;
 	var cache = (v.Buffers || 0) + (v.Cached || 0) + (v.SReclaimable || 0);
-	var avail = v.MemAvailable != null ? v.MemAvailable : (v.MemFree + cache);
-	var used = Math.max(0, v.MemTotal - avail);
-	return { total: v.MemTotal, used: used, cache: Math.min(cache, Math.max(0, v.MemTotal - used)), free: v.MemFree };
+	var free = v.MemFree || 0;
+	var used = Math.max(0, v.MemTotal - free - cache);
+	return { total: v.MemTotal, used: used, cache: cache, free: free };
 }
 
 function parseCpu(text) {
@@ -179,7 +179,8 @@ function renderChart(samples) {
 	var W = 640, H = 196, PAD = 6;
 	var peak = 0;
 	samples.forEach(function (s) { peak = Math.max(peak, s.rx, s.tx); });
-	var max = niceMax(Math.max(peak * 1.15, 1024));
+	/* round the axis in bits/s so labels stay nice (1 / 2 / 5 Mbps ...) */
+	var max = niceMax(Math.max(peak * 8 * 1.15, 8192)) / 8;
 	var n = samples.length;
 	var slot = W / (MAX_SAMPLES - 1);
 
@@ -215,10 +216,14 @@ function renderChart(samples) {
 		(txLine ? '<path d="' + txLine + '" fill="none" stroke="#22d3ee" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>' : '') +
 		'</svg>';
 
-	var yTop = fmtRate(max / 8).v, yMid = fmtRate(max / 16).v;
+	var yTopR = fmtRate(max), yMidR = fmtRate(max / 2);
+	var yTop = yTopR.v + (yTopR.u ? ' ' + yTopR.u : ''), yMid = yMidR.v;
 	var labelsX = '';
 	if (n > 0) {
-		labelsX = '<span>' + fmtTime(samples[Math.max(0, n - 60)].t) + '</span><span>' + fmtTime(samples[Math.max(0, n - 30)].t) + '</span><span>' + fmtTime(samples[n - 1].t) + '</span>';
+		/* 15-minute window: ticks at -10 min, -5 min, now (spread evenly while few samples) */
+		var i1 = n >= 20 ? Math.max(0, n - 201) : 0;
+		var i2 = n >= 20 ? Math.max(0, n - 101) : Math.floor((n - 1) / 2);
+		labelsX = '<span>' + fmtTime(samples[i1].t) + '</span><span>' + fmtTime(samples[i2].t) + '</span><span>' + fmtTime(samples[n - 1].t) + '</span>';
 	} else {
 		labelsX = '<span>--:--</span><span>--:--</span><span>--:--</span>';
 	}
@@ -272,7 +277,28 @@ function pickMain(ifaces) {
 
 function firstAddr(iface, key) {
 	if (!iface || !Array.isArray(iface[key]) || !iface[key].length) return '';
-	return iface[key][0].address || '';
+	var list = iface[key];
+	if (/^ipv6-/.test(key)) {
+		/* prefer global unicast; never show link-local fe80:: as "the" IPv6 address */
+		for (var i = 0; i < list.length; i++) {
+			var a = String(list[i].address || '');
+			if (!/^fe80:/i.test(a))
+				return a;
+		}
+		return '';
+	}
+	return list[0].address || '';
+}
+
+/* rx/tx byte counters of a netdev, taken from ubus network.device status
+ * (same source Carbon uses) with /proc/net/dev as a fallback. */
+function devCounter(devices, net, dev) {
+	var d = (devices && dev && devices[dev]) || null;
+	if (d && d.statistics && d.statistics.rx_bytes != null)
+		return { rx: Number(d.statistics.rx_bytes) || 0, tx: Number(d.statistics.tx_bytes) || 0 };
+	if (net && dev && net[dev])
+		return net[dev];
+	return null;
 }
 
 function collect() {
@@ -322,25 +348,29 @@ function collect() {
 		d.up = !!(d.main && d.main.up);
 
 		var dev = (d.main && (d.main.l3_device || d.main.device)) || '';
-		if (dev && !d.net[dev] && d.main && d.main.device && d.net[d.main.device])
+		var cnt = devCounter(d.devices, d.net, dev);
+		if (!cnt && d.main && d.main.device && d.main.device !== dev) {
 			dev = d.main.device;
+			cnt = devCounter(d.devices, d.net, dev);
+		}
 		d.dev = dev;
 
-		if (dev && d.net[dev]) {
+		if (cnt) {
 			if (state.prevNet && state.prevNet.dev === dev) {
 				var dtSec = (now - state.prevNet.t) / 1000;
 				if (dtSec > 0) {
-					d.rx = Math.max(0, (d.net[dev].rx - state.prevNet.rx) / dtSec);
-					d.tx = Math.max(0, (d.net[dev].tx - state.prevNet.tx) / dtSec);
+					d.rx = Math.max(0, (cnt.rx - state.prevNet.rx) / dtSec);
+					d.tx = Math.max(0, (cnt.tx - state.prevNet.tx) / dtSec);
 				}
 			}
-			state.prevNet = { dev: dev, rx: d.net[dev].rx, tx: d.net[dev].tx, t: now };
+			state.prevNet = { dev: dev, rx: cnt.rx, tx: cnt.tx, t: now };
 		}
-		if (d.rx == null) { d.rx = 0; d.tx = 0; }
+		if (d.rx == null) { d.rx = null; d.tx = null; }
 
 		state.pon = d.pon;
 
-		state.samples.push({ t: now, rx: d.rx, tx: d.tx });
+		if (d.rx != null || state.samples.length)
+			state.samples.push({ t: now, rx: d.rx || 0, tx: d.tx || 0 });
 		if (state.samples.length > MAX_SAMPLES)
 			state.samples.splice(0, state.samples.length - MAX_SAMPLES);
 
@@ -390,9 +420,9 @@ function kpiHtml(d) {
 	var devLabel = d.isWan ? 'WAN 实际接收速率' : '上联接口实际接收速率';
 	return '<section class="ls-kpis">' +
 		'<div class="ls-kpi"><div class="ls-kpi-head"><span class="ls-ico down">' + ICON.down + '</span>下载速率</div>' +
-		'<div class="ls-kpi-val down" id="ls-kpi-rx">' + rx.v + ' <small>' + rx.u + '</small></div><div class="ls-kpi-sub">' + devLabel + '</div></div>' +
+		'<div class="ls-kpi-val down" id="ls-kpi-rx">' + rx.v + ' <small>' + rx.u + '</small></div><div class="ls-kpi-sub">' + devLabel + (d.dev ? ' · ' + esc(d.dev) : '') + '</div></div>' +
 		'<div class="ls-kpi"><div class="ls-kpi-head"><span class="ls-ico up">' + ICON.up + '</span>上传速率</div>' +
-		'<div class="ls-kpi-val up" id="ls-kpi-tx">' + tx.v + ' <small>' + tx.u + '</small></div><div class="ls-kpi-sub">' + (d.isWan ? 'WAN 实际发送速率' : '上联接口实际发送速率') + '</div></div>' +
+		'<div class="ls-kpi-val up" id="ls-kpi-tx">' + tx.v + ' <small>' + tx.u + '</small></div><div class="ls-kpi-sub">' + (d.isWan ? 'WAN 实际发送速率' : '上联接口实际发送速率') + (d.dev ? ' · ' + esc(d.dev) : '') + '</div></div>' +
 		'<div class="ls-kpi"><div class="ls-kpi-head"><span class="ls-ico">' + ICON.link + '</span>连接数</div>' +
 		'<div class="ls-kpi-val" id="ls-kpi-conn">' + (d.conn != null ? d.conn : '--') + ' <small>/ ' + (d.connMax != null ? d.connMax : '--') + '</small></div>' +
 		'<div class="ls-meter"><i id="ls-kpi-connbar" style="width:' + connPct.toFixed(1) + '%"></i></div></div>' +
@@ -504,24 +534,33 @@ function ponBody(p) {
 		'<div class="ls-card-tools">' + (p.mode ? '<span class="ls-pill info">' + esc(p.mode) + '</span>' : '') + cardToggle('pon') + '</div>' +
 		'</div>' +
 		'<div class="ls-card-body">' +
-		'<div class="ls-pon-grid" style="grid-template-columns:repeat(5,minmax(0,1fr))">' +
+		'<div class="ls-pon-grid">' +
 		'<div class="ls-metric"><div class="k">收光功率</div><div class="v ' + rxCls + '">' + fmtN(rx, 'dBm', 1) + '</div></div>' +
 		'<div class="ls-metric"><div class="k">发光功率</div><div class="v">' + fmtN(tx, 'dBm', 1) + '</div></div>' +
 		'<div class="ls-metric"><div class="k">光衰</div><div class="v">' + fmtN(loss, 'dB', 1) + '</div></div>' +
 		'<div class="ls-metric"><div class="k">模块温度</div><div class="v">' + fmtN(p.temp, '°C', 0) + '</div></div>' +
 		'<div class="ls-metric"><div class="k">模块电压</div><div class="v">' + fmtN(p.voltage, 'V', 1) + '</div></div>' +
 		'</div>' +
-		'<div class="ls-signal" title="光信号强度">' + bars + '</div>' +
+		'<div class="ls-pon-foot"><span class="ls-pon-hint">' + esc([p.vendor, p.model].filter(Boolean).join(' ') || '光模块') + '</span><span class="ls-signal" title="光信号强度">' + bars + '</span></div>' +
 		'</div>';
 }
 
 function portList(d) {
 	var skip = /^(lo|ifb\d*|teql\d*|gre\d*|gretap\d*|sit\d*|ip6tnl\d*|tun\d*|tap\d*|wg\d*|docker\d*|veth.*|br-.*|bond.*|ppp\d*|pppoe.*|rmnet.*)$/i;
-	var names = Object.keys(d.net || {}).filter(function (n) { return !skip.test(n); });
+	var all = {};
+	Object.keys(d.devices || {}).forEach(function (n) { all[n] = 1; });
+	Object.keys(d.net || {}).forEach(function (n) { all[n] = 1; });
+	var names = Object.keys(all).filter(function (n) {
+		return !skip.test(n) && n.indexOf('.') < 0;          /* skip VLAN sub-interfaces like pon.41 */
+	});
 	// prefer names that look like physical / PON interfaces
 	var phys = names.filter(function (n) { return /^(eth|lan|wan|en|sw|port|usb|pon|gpon|epon|xgs|sfp|ge|xe|mii|ra\d|mt\d|hnat)/i.test(n); });
 	if (phys.length) names = phys;
-	if (d.pon) names = [ 'pon' ].concat(names.filter(function (n) { return !/^pon/i.test(n); }));
+	names.sort(function (a, b) {
+		var ap = /^pon|^gpon|^epon|^xgs/i.test(a) ? 0 : 1, bp = /^pon|^gpon|^epon|^xgs/i.test(b) ? 0 : 1;
+		if (ap !== bp) return ap - bp;
+		return a.localeCompare(b, undefined, { numeric: true });
+	});
 	names = names.slice(0, 10);
 
 	if (!names.length)
@@ -529,7 +568,8 @@ function portList(d) {
 
 	return '<div class="ls-ports">' + names.map(function (n) {
 		var isPon = /^pon/i.test(n);
-		var up = isPon ? true : !!(d.devices[n] && d.devices[n].up);
+		var di = d.devices && d.devices[n];
+		var up = isPon ? true : !!(di && di.up && di.carrier !== false);
 		var label = n.toUpperCase();
 		var state = up ? '已连接' : '未连接';
 		if (isPon && d.pon && d.pon.state) state = d.pon.state;

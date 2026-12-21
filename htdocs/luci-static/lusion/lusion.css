@@ -238,7 +238,7 @@ body.ls-body ::-webkit-scrollbar-thumb { background: var(--ls-track); border-rad
 	flex: 1 1 auto;
 	overflow-y: auto;
 	overflow-x: hidden;
-	padding: 4px 2px 8px 2px;
+	padding: 4px 2px 18px 2px;
 	display: flex;
 	flex-direction: column;
 	gap: 2px;
@@ -293,10 +293,12 @@ body.ls-body ::-webkit-scrollbar-thumb { background: var(--ls-track); border-rad
 	display: flex;
 	flex-direction: column;
 	gap: 1px;
+	list-style: none;
 	padding: 2px 0 6px;
-	margin-left: 19px;
+	margin: 0 0 0 19px;
 	border-left: 1px solid var(--ls-line);
 }
+.ls-sub li { list-style: none; margin: 0; padding: 0; }
 
 .ls-item {
 	display: flex;
@@ -729,6 +731,7 @@ body.ls-menu-open .ls-mobile-panel { transform: none; opacity: 1; pointer-events
 	display: grid;
 	grid-template-columns: repeat(12, minmax(0, 1fr));
 	gap: 14px;
+	align-items: start;
 }
 .ls-col-8 { grid-column: span 8; }
 .ls-col-7 { grid-column: span 7; }
@@ -807,17 +810,19 @@ body.ls-menu-open .ls-mobile-panel { transform: none; opacity: 1; pointer-events
 	top: 6px;
 	bottom: 30px;
 	left: 0;
-	width: 44px;
+	width: 62px;
 	display: flex;
 	flex-direction: column;
 	justify-content: space-between;
 	align-items: flex-end;
-	padding-right: 6px;
+	padding-right: 8px;
 	color: var(--ls-text-3);
 	font-size: 11px;
+	line-height: 1.2;
 	pointer-events: none;
 }
-.ls-chart-plot { margin-left: 48px; position: relative; }
+.ls-axis-y span { white-space: nowrap; }
+.ls-chart-plot { margin-left: 66px; position: relative; }
 .ls-legend { display: flex; align-items: center; gap: 14px; font-size: 12px; color: var(--ls-text-2); }
 .ls-legend i { display: inline-block; width: 14px; height: 3px; border-radius: 3px; margin-right: 5px; vertical-align: middle; }
 .ls-legend .lg-down { background: var(--ls-amber); }
@@ -938,7 +943,7 @@ body.ls-menu-open .ls-mobile-panel { transform: none; opacity: 1; pointer-events
 /* PON module */
 .ls-pon-grid {
 	display: grid;
-	grid-template-columns: repeat(6, minmax(0, 1fr));
+	grid-template-columns: repeat(5, minmax(0, 1fr));
 	gap: 10px;
 	padding: 2px 0 10px;
 }
@@ -954,16 +959,21 @@ body.ls-menu-open .ls-mobile-panel { transform: none; opacity: 1; pointer-events
 .ls-metric .v.ok { color: var(--ls-green); }
 .ls-metric .v.warn { color: #d98b14; }
 .ls-metric .v.err { color: var(--ls-red); }
-.ls-signal {
+.ls-pon-foot {
 	display: flex;
-	gap: 3px;
-	height: 5px;
-	border-radius: 5px;
-	overflow: hidden;
-	background: var(--ls-track);
-	margin-top: 2px;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
 }
-.ls-signal i { flex: 1; background: transparent; }
+.ls-pon-hint { font-size: 11px; color: var(--ls-text-3); letter-spacing: .2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ls-signal {
+	display: inline-flex;
+	gap: 4px;
+	width: 110px;
+	flex: none;
+	height: 6px;
+}
+.ls-signal i { flex: 1; border-radius: 3px; background: var(--ls-track); }
 .ls-signal i.on { background: var(--ls-green); }
 
 /* Physical ports */
@@ -1542,8 +1552,8 @@ body.ls-login-body[data-gradient="3"] .ls-login-gradient {
 	.ls-card-head { padding: 12px 13px 4px; min-height: 44px; }
 	.ls-card-body { padding: 4px 13px 13px; }
 	.ls-chart svg { height: 168px; }
-	.ls-chart-plot { margin-left: 40px; }
-	.ls-chart .ls-axis-y { width: 36px; padding-right: 4px; font-size: 10px; }
+	.ls-chart-plot { margin-left: 56px; }
+	.ls-chart .ls-axis-y { width: 52px; padding-right: 6px; font-size: 10px; }
 	.ls-pon-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 	.ls-metric { padding: 8px 9px; border-radius: 11px; }
 	.ls-metric .v { font-size: 13.5px; }

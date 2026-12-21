@@ -2,7 +2,7 @@
 
 > 融合 [MaoFan（猫点饭）](https://github.com/huladabang/luci-theme-maofan) 的柔和卡片 / 移动端体验 与 [Carbon](https://github.com/mrjoechen/luci-theme-carbon) 的极简悬浮侧栏 / 深浅色体系，为 OpenWrt / ImmortalWrt（23.05+ ucode LuCI）打造的现代主题。
 
-- 当前版本：**v0.1.1**（版本规则：`v0.1.0` → `v0.1.1` → `v0.1.2` …，每次更新只让最后一位 +1）
+- 当前版本：**v0.1.2**（版本规则：`v0.1.0` → `v0.1.1` → `v0.1.2` …，每次更新只让最后一位 +1）
 - 作者：[@cheneylaw](https://github.com/cheneylaw)
 - 协议：[Apache-2.0](LICENSE)
 
@@ -225,6 +225,14 @@ luci-theme-lusion/
 
 ## 📝 更新记录
 
+### v0.1.2
+- 首页流量统计改走 `network.device status` 的 `statistics.rx_bytes / tx_bytes`（与 Carbon 同一数据源），不再依赖 `/proc/net/dev`（rpcd 因 `/proc/net/dev` 是符号链接会拒绝读取，导致速率与曲线恒为 0）
+- 物理接口列表改由 `network.device status` + 系统设备表生成，自动跳过 VLAN 子接口（如 `pon.41`），PON 口排最前
+- 内存计算修正：已用 = 总量 − 空闲 − 缓存（此前已用含缓存导致三项相加超过总量）
+- IPv6 地址展示不再取 `fe80::` 链路本地地址
+- 速率首次采样前显示 `--` 而不是 `0 bps`
+- 界面细节：修复侧栏子菜单残留的项目符号圆点、PON 卡片移动端 5 列改 3 列自适应、PON 信号条改为 5 格进度条并显示模块型号
+
 ### v0.1.1
 - 修复：PC 侧栏 / 移动端菜单与 dock 不显示（LuCI 菜单脚本入口方法名写错）
 - 修复：首页 WAN 状态误报「网络未连接」、WAN 信息与速率全为 0 / `--`（`network.interface dump` 返回值解析错误）
@@ -235,7 +243,7 @@ luci-theme-lusion/
 ### v0.1.0
 - 首个版本：首页仪表盘、可折叠卡片、PON 光模块卡片、悬浮侧栏、移动端菜单 + 分组 dock、深浅主题、壁纸登录页、一键安装脚本
 
-## 📝 当前版本说明（v0.1.1）
+## 📝 当前版本说明（v0.1.2）
 
 - 首页流量图为**页面打开后的实时采样曲线**（15 分钟窗口），暂无「今日 / 7 天」历史统计与 NAT 类型探测；
 - 已在 OpenWrt 23.05+ / ImmortalWrt 24.10 的 ucode LuCI 架构下编写，尚未覆盖 18.06 / 19.07（Lua LuCI）；
