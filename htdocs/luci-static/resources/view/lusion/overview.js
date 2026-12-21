@@ -1007,7 +1007,9 @@ function infoRow(ico, k, vHtml, mono, copyVal) {
 function wanInfoBody(d) {
 	var m = d.main || {};
 	var gw = wanGateway(d);
-	var dns = Array.isArray(m['dns-server']) ? m['dns-server'].join(' / ') : '';
+	var dnsList = Array.isArray(m['dns-server']) ? m['dns-server'].filter(Boolean) : [];
+	var dns1 = dnsList[0] || '';
+	var dns2 = dnsList[1] || '';
 	var v6src = d.wan6 || {};
 	var v6 = firstAddr(m, 'ipv6-address') || firstAddr(v6src, 'ipv6-address');
 	var ip4 = firstAddr(m, 'ipv4-address');
@@ -1015,8 +1017,10 @@ function wanInfoBody(d) {
 
 	return '<div class="ls-info-list">' +
 		infoRow(ICON.globe, 'WAN IPv4', escV(ip4), true, ip4) +
+		infoRow(ICON.link, 'WAN 网关', escV(gw), true, gw) +
 		infoRow(ICON.pulse, '网关延迟', latencyHtml(), false, '') +
-		infoRow(ICON.dns, 'DNS', escV(dns), true, dns) +
+		infoRow(ICON.dns, 'DNS 1', escV(dns1), true, dns1) +
+		infoRow(ICON.dns, 'DNS 2', escV(dns2), true, dns2) +
 		infoRow(ICON.wan, 'IPv6', escV(v6), true, v6) +
 		'</div>';
 }
