@@ -37,7 +37,7 @@
 | --- |
 | ![settings](docs/images/settings.jpg) |
 
-> 图片为设计稿（基于示例数据渲染）；实际数据来自设备实时状态。PON 卡片、折叠按钮、移动端菜单与侧栏折叠均已实现在代码中。
+> 图片为真机实际界面截图；WAN/LAN 地址、DNS、IPv6、客户端名称、MAC、主机名等敏感信息已脱敏为示例数据，流量与资源数值为截图时状态。
 
 ---
 
@@ -205,7 +205,7 @@ luci-theme-lusion/
 │   ├── usr/share/rpcd/acl.d/luci-theme-lusion.json       # 首页所需 ubus / file 权限
 │   ├── usr/share/lusion/version               # 当前版本号
 │   └── lib/upgrade/keep.d/luci-theme-lusion   # 升级保留配置与壁纸
-└── docs/images/                               # 设计稿
+└── docs/images/                               # 真机界面截图（已脱敏）
 ```
 
 ---
