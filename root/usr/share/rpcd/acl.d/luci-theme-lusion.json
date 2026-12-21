@@ -40,6 +40,9 @@
 				"/usr/libexec/lusion-pon": [
 					"exec"
 				],
+				"/usr/libexec/lusion-wifi": [
+					"exec"
+				],
 				"/proc/stat": [
 					"read"
 				],

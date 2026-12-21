@@ -1,0 +1,5 @@
+#!/bin/sh
+# Lusion WiFi probe — prints network.wireless status JSON for the dashboard.
+# Used instead of a direct ubus RPC call so the same data is available on all
+# OpenWrt / ImmortalWrt LuCI versions (SSID, band, channel, htmode, stations).
+exec ubus call network.wireless status 2>/dev/null || echo '{}'

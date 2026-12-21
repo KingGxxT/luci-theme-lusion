@@ -15,6 +15,7 @@
 | **首页仪表盘** | Hero 横幅 + 4 张 KPI（实时下载 / 上传 / 连接数 / 在线终端）+ 实时流量面积图 + 系统资源环形仪表 + 客户端列表 + 上网信息 + **PON 光模块** + 物理接口 |
 | **卡片折叠** | 流量、资源、客户端、上网信息、PON、物理接口卡片右上角有 `− / +` 圆形按钮，点击收起 / 展开（状态记忆在浏览器 localStorage）；顶部速率卡与 KPI 固定展开 |
 | **PON 光模块自适应** | 仅当设备是带 PON 口的光猫时显示 PON 卡片（状态胶囊 `O5·已注册`、接入模式、收光/发光功率、光衰、温度、电压、信号条）；普通设备完全不渲染、不占位 |
+| **WiFi 模块自适应** | 固件存在 WiFi 时首页自动新增 WiFi 卡片（2.4G / 5G 频段、SSID、信道与频宽、在线终端数），点击频段行直达对应无线设置；PON 卡片同时改为 8 栏两行三列布局；无 WiFi 设备保持原 PON 全宽单行布局 |
 | **PC 侧栏** | 悬浮毛玻璃圆角侧栏（248px），平铺列出固件菜单树里的全部分组，默认全部展开，点击分组标题折叠 / 展开二级菜单（状态持久化）；带面包屑顶栏与胶囊语言切换 |
 | **移动端** | 顶部「菜单」胶囊按钮 → 滑出毛玻璃分组面板（可展开二级菜单）；底部 dock 栏**按固件实际菜单元数据动态生成**（主页 + 固件分组，固件没有「服务」「VPN」分组时自动不显示） |
 | **深浅主题** | 靛蓝 `#5b7cfa` → 紫罗兰 `#8b5cf6` 强调色；`auto / light / dark` 三态切换；数据语义色：橙=下载、青=上传、绿=正常 |
@@ -206,6 +207,7 @@ luci-theme-lusion/
 │   ├── etc/config/lusion                      # UCI 配置
 │   ├── etc/uci-defaults/85_luci-theme-lusion  # 首次安装：注册并启用主题
 │   ├── usr/libexec/lusion-pon                 # PON 探测脚本
+│   ├── usr/libexec/lusion-wifi                # WiFi 状态探测脚本
 │   ├── usr/share/luci/menu.d/luci-theme-lusion.json      # 隐藏入口 admin/lusion/overview
 │   ├── usr/share/rpcd/acl.d/luci-theme-lusion.json       # 首页所需 ubus / file 权限
 │   ├── usr/share/lusion/version               # 当前版本号
@@ -302,6 +304,7 @@ APK_BIN=/path/to/apk ./scripts/build-ipk.py   # 生成 dist/*.ipk、dist/*.apk�
 - 新增：构建脚本支持生成 OpenWrt 25.12+ 使用的 APKv3 安装包（`.apk`），README 补充 opkg / apk / tar 安装说明
 - 调整：首页「上网信息」内容改为顶部对齐，新增 WAN 网关行，两个 DNS 拆分为 DNS 1 / DNS 2 两行显示
 - 调整：实时流量图移除曲线上的采样圆点，仅保留平滑曲线
+- 新增：首页 WiFi 模块自适应（有 WiFi 驱动时显示 2.4G / 5G 卡片，点击跳转对应无线设置），PON 卡片同步改为两行三列布局
 
 ### v0.1.3
 - 新增：PC 侧栏左上角品牌名称旁显示主题版本号（如 `v0.1.3`），移动端菜单面板标题同步显示

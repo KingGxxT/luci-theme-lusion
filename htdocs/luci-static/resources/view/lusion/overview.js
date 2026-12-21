@@ -50,6 +50,8 @@ var ICON = {
 	layers: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg>',
 	storage: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>',
 	refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 4v7h-7"/></svg>',
+	wifi: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 9.5a13 13 0 0 1 17 0"/><path d="M6.5 12.8a8.7 8.7 0 0 1 11 0"/><path d="M9.5 16a4.2 4.2 0 0 1 5 0"/><circle cx="12" cy="19" r=".9" fill="currentColor" stroke="none"/></svg>',
+	chevron: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
 	logo: '<svg viewBox="0 0 48 48"><defs><linearGradient id="lsg-hero" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b7cfa"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs><rect width="48" height="48" rx="14" fill="url(#lsg-hero)"/><path d="M24 11 L37 33.5 H11 Z" fill="none" stroke="#fff" stroke-width="3.2" stroke-linejoin="round"/><path d="M24 11 V33.5" stroke="#fff" stroke-width="2.2" stroke-linecap="round" opacity=".55"/></svg>'
 };
 
@@ -208,6 +210,73 @@ function parsePon(res) {
 		if (!obj || obj.present !== true) return null;
 		return obj;
 	} catch (e) { return null; }
+}
+
+function parseWifiRes(res) {
+	if (!res || res.code !== 0 || !res.stdout) return [];
+	var s = String(res.stdout).trim();
+	var start = s.indexOf('{'), end = s.lastIndexOf('}');
+	if (start < 0 || end <= start) return [];
+	try {
+		return parseWifi(JSON.parse(s.slice(start, end + 1)));
+	} catch (e) { return []; }
+}
+
+function wifiBandLabel(radio) {
+	var band = String((radio && radio.config && radio.config.band) || '').toLowerCase();
+	if (band === '2g') return '2.4G';
+	if (band === '5g') return '5G';
+	if (band === '6g') return '6G';
+	var ch = parseInt(radio && radio.config && radio.config.channel, 10);
+	if (!isNaN(ch)) return ch <= 14 ? '2.4G' : (ch >= 177 ? '6G' : '5G');
+	return 'WiFi';
+}
+
+function parseWifi(status) {
+	if (!status || typeof status !== 'object') return [];
+	var out = [];
+	Object.keys(status).forEach(function (key) {
+		var r = status[key];
+		if (!r || typeof r !== 'object' || !r.config) return;
+		var ifaces = Array.isArray(r.interfaces) ? r.interfaces : [];
+		var ssids = [];
+		var stations = 0;
+		ifaces.forEach(function (it) {
+			if (!it) return;
+			var cfg = it.config || {};
+			var ssid = cfg.ssid != null ? String(cfg.ssid) : '';
+			if (ssid && ssids.indexOf(ssid) < 0) ssids.push(ssid);
+			if (cfg.disabled !== true && r.up === true) {
+				if (Array.isArray(it.stations)) stations += it.stations.length;
+				else if (Array.isArray(it.assoclist)) stations += it.assoclist.length;
+			}
+		});
+		out.push({
+			id: key,
+			band: wifiBandLabel(r),
+			up: r.up === true && r.config.disabled !== true,
+			ssid: ssids.length ? ssids.join(' / ') : '未配置 SSID',
+			channel: r.config.channel != null && String(r.config.channel) !== '' ? String(r.config.channel) : '--',
+			htmode: r.config.htmode ? String(r.config.htmode) : '',
+			stations: stations
+		});
+	});
+	out.sort(function (a, b) {
+		var order = { '2.4G': 0, '5G': 1, '6G': 2 };
+		var ao = order[a.band] != null ? order[a.band] : 9;
+		var bo = order[b.band] != null ? order[b.band] : 9;
+		return (ao - bo) || a.id.localeCompare(b.id);
+	});
+	return out;
+}
+
+function wifiStatusInfo(list) {
+	list = list || [];
+	if (!list.length) return null;
+	var up = list.filter(function (w) { return w.up; }).length;
+	if (up === list.length) return { cls: 'ok', label: '已开启' };
+	if (up === 0) return { cls: 'err', label: '未开启' };
+	return { cls: 'warn', label: '部分开启' };
 }
 
 function parseUsb(res) {
@@ -512,7 +581,8 @@ function collect() {
 		fs.exec('/usr/libexec/lusion-pon').catch(function () { return null; }),
 		callTraffic().catch(function () { return null; }),
 		callWired().catch(function () { return null; }),
-		fs.exec('/usr/libexec/lusion-usb').catch(function () { return null; })
+		fs.exec('/usr/libexec/lusion-usb').catch(function () { return null; }),
+		fs.exec('/usr/libexec/lusion-wifi').catch(function () { return null; })
 	]).then(function (r) {
 		var now = Date.now();
 		var d = {
@@ -528,6 +598,7 @@ function collect() {
 			temp: r[10],
 			pon: parsePon(r[11]),
 			usbPorts: parseUsb(r[14]),
+			wifi: parseWifiRes(r[15]),
 			now: now
 		};
 
@@ -1021,7 +1092,7 @@ function ponCell(k, v, cls, barCls, widthPct) {
 		'<i class="ls-pon-bar ' + barCls + '" style="width:' + w.toFixed(0) + '%"></i></div>';
 }
 
-function ponBody(p) {
+function ponBody(p, twoRow) {
 	if (!p) return '';
 	var rx = p.rx != null ? Number(p.rx) : null;
 	var tx = p.tx != null ? Number(p.tx) : null;
@@ -1045,7 +1116,7 @@ function ponBody(p) {
 		'<div class="ls-card-tools">' + cardToggle('pon') + '</div>' +
 		'</div>' +
 		'<div class="ls-card-body">' +
-		'<div class="ls-pon-row">' +
+		'<div class="ls-pon-row' + (twoRow ? ' ls-pon-two' : '') + '">' +
 		ponCell('接入模式', p.mode || '--', 'mode', 'blue', 100) +
 		ponCell('收光功率', fmtN(rx, 'dBm', 1), rxCls, 'green', rxW) +
 		ponCell('发光功率', fmtN(tx, 'dBm', 1), '', 'green', txW) +
@@ -1054,6 +1125,35 @@ function ponBody(p) {
 		ponCell('模块电压', fmtN(p.voltage, 'V', 1), '', 'blue', voltW) +
 		'</div>' +
 		'</div>';
+}
+
+function wifiLinkHref(radio) {
+	var base = window.location.pathname.split('/admin/')[0] || '';
+	return base + '/admin/network/wireless#cbi-wireless-' + encodeURIComponent(radio);
+}
+
+function wifiListBody(list) {
+	list = list || [];
+	if (!list.length) return '<div class="ls-empty">未检测到 WiFi 驱动</div>';
+	return '<div class="ls-wifi-list">' + list.map(function (w) {
+		var bandCls = w.band === '2.4G' ? 'g24' : (w.band === '5G' ? 'g5' : 'g6');
+		var meta = '信道 ' + esc(w.channel) + (w.htmode ? ' · ' + esc(w.htmode) : '');
+		return '<a class="ls-wifi-row" href="' + esc(wifiLinkHref(w.id)) + '" title="前往 ' + esc(w.band) + ' 无线设置">' +
+			'<span class="ls-wifi-band ' + bandCls + '">' + esc(w.band) + '</span>' +
+			'<span class="ls-wifi-main"><span class="ls-wifi-ssid">' + esc(w.ssid) + '</span><span class="ls-wifi-meta">' + meta + '</span></span>' +
+			'<span class="ls-wifi-count">' + (w.stations || 0) + ' 台</span>' +
+			'<span class="ls-wifi-arrow">' + ICON.chevron + '</span></a>';
+	}).join('') + '</div>';
+}
+
+function wifiBody(list) {
+	var info = wifiStatusInfo(list);
+	if (!info) return '';
+	return '<div class="ls-card-head">' +
+		'<div class="ls-card-title"><span class="ls-ico">' + ICON.wifi + '</span>WiFi</div>' +
+		'<div class="ls-card-tools"><span class="ls-pill ' + info.cls + '" id="ls-wifi-pill"><i class="ls-dot"></i>' + esc(info.label) + '</span>' + cardToggle('wifi') + '</div>' +
+		'</div>' +
+		'<div class="ls-card-body" id="ls-wifi-body">' + wifiListBody(list) + '</div>';
 }
 
 function portLabel(n) {
@@ -1382,6 +1482,11 @@ return view.extend({
 		root.id = 'ls-dash';
 
 		var protoTxt = d.main && d.main.proto ? String(d.main.proto).toUpperCase() : '--';
+		var wifi = d.wifi || [];
+		var hasWifi = wifi.length > 0;
+		var hasPon = !!d.pon;
+		var ponCol = (hasPon && hasWifi) ? 'ls-col-8' : 'ls-col-12';
+		var wifiCol = hasPon ? 'ls-col-4' : 'ls-col-12';
 		root.innerHTML =
 			heroHtml(d, homeIp) +
 			kpiHtml(d) +
@@ -1422,7 +1527,11 @@ return view.extend({
 					'<div class="ls-card-body" id="ls-wan-body">' + wanInfoBody(d) + '</div>' +
 				'</section>' +
 			'</div>' +
-			'<section class="ls-card ls-col-12' + (d.pon ? '' : ' ls-hidden') + cardOpen('pon') + '" data-card="pon" id="ls-pon-card">' + ponBody(d.pon) + '</section>' +
+			((hasPon || hasWifi) ?
+				'<div class="ls-grid">' +
+				'<section class="ls-card ' + ponCol + (hasPon ? '' : ' ls-hidden') + cardOpen('pon') + '" data-card="pon" id="ls-pon-card">' + ponBody(d.pon, !!(hasPon && hasWifi)) + '</section>' +
+				(hasWifi ? '<section class="ls-card ' + wifiCol + cardOpen('wifi') + '" data-card="wifi" id="ls-wifi-card">' + wifiBody(wifi) + '</section>' : '') +
+				'</div>' : '') +
 			'<section class="ls-card ls-col-12' + cardOpen('ports') + '" data-card="ports">' +
 				'<div class="ls-card-head">' +
 					'<div class="ls-card-title"><span class="ls-ico">' + ICON.ports + '</span>物理接口</div>' +
@@ -1554,10 +1663,20 @@ return view.extend({
 			if (ponCard) {
 				if (next.pon) {
 					ponCard.classList.remove('ls-hidden');
-					ponCard.innerHTML = ponBody(next.pon);
+					ponCard.innerHTML = ponBody(next.pon, ponCard.classList.contains('ls-col-8'));
 				} else {
 					ponCard.classList.add('ls-hidden');
 					ponCard.innerHTML = '';
+				}
+			}
+			var wifiBodyEl = $('ls-wifi-body');
+			if (wifiBodyEl && next.wifi) wifiBodyEl.innerHTML = wifiListBody(next.wifi);
+			var wifiPill = $('ls-wifi-pill');
+			if (wifiPill && next.wifi) {
+				var winfo = wifiStatusInfo(next.wifi);
+				if (winfo) {
+					wifiPill.className = 'ls-pill ' + winfo.cls;
+					wifiPill.innerHTML = '<i class="ls-dot"></i>' + esc(winfo.label);
 				}
 			}
 		}
