@@ -963,6 +963,7 @@ body.ls-menu-open .ls-mobile-panel { transform: none; opacity: 1; pointer-events
 	white-space: nowrap;
 }
 .ls-kv .v.mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12px; }
+.ls-kv .v.mono.ls-copy { white-space: normal; word-break: break-all; line-height: 1.4; }
 .ls-copy { cursor: copy; }
 
 .ls-empty { padding: 18px 4px; text-align: center; color: var(--ls-text-3); font-size: 12.5px; }

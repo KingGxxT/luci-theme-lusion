@@ -346,6 +346,20 @@ function collect() {
 		d.main = pick.main;
 		d.isWan = pick.isWan;
 		d.up = !!(d.main && d.main.up);
+		/* IPv6 on PPPoE/dhcp WAN usually lives in the companion wan6 interface (same l3_device),
+		   not in the IPv4 'wan' interface picked above */
+		if (d.main) {
+			var mainDev = d.main.l3_device || d.main.device || '';
+			var hasV6 = firstAddr(d.main, 'ipv6-address') !== '' || (Array.isArray(d.main['ipv6-prefix']) && d.main['ipv6-prefix'].length);
+			if (!hasV6) {
+				d.wan6 = d.ifaces.filter(function (i) {
+					if (i === d.main) return false;
+					if (i.interface === 'wan6') return true;
+					var dev = i.l3_device || i.device || '';
+					return !!dev && dev === mainDev && (firstAddr(i, 'ipv6-address') !== '' || (Array.isArray(i['ipv6-prefix']) && i['ipv6-prefix'].length));
+				})[0] || null;
+			}
+		}
 
 		var dev = (d.main && (d.main.l3_device || d.main.device)) || '';
 		var cnt = devCounter(d.devices, d.net, dev);
@@ -500,8 +514,14 @@ function wanInfoBody(d) {
 	}
 	if (!gw) gw = (m['ipv4-address'] && m['ipv4-address'][0] && m['ipv4-address'][0].gateway) || '';
 	var dns = Array.isArray(m['dns-server']) ? m['dns-server'].join(' / ') : '';
-	var v6 = firstAddr(m, 'ipv6-address');
-	var pfx = (Array.isArray(m['ipv6-prefix']) && m['ipv6-prefix'][0]) ? m['ipv6-prefix'][0].address + ' / ' + m['ipv6-prefix'][0].plen : '';
+	var v6src = d.wan6 || {};
+	var v6 = firstAddr(m, 'ipv6-address') || firstAddr(v6src, 'ipv6-address');
+	var pfxList = (Array.isArray(m['ipv6-prefix']) && m['ipv6-prefix'].length) ? m['ipv6-prefix'] : (Array.isArray(v6src['ipv6-prefix']) ? v6src['ipv6-prefix'] : []);
+	var pfx = '';
+	if (pfxList[0]) {
+		var plen = pfxList[0].plen != null ? pfxList[0].plen : pfxList[0].mask;
+		pfx = pfxList[0].address + (plen != null ? ' / ' + plen : '');
+	}
 
 	return '<div class="ls-rows">' +
 		'<div class="ls-kv"><span class="k">' + (d.isWan ? 'WAN 协议' : '上联协议') + '</span><span class="v"><span class="ls-pill ' + (d.up ? 'ok' : 'err') + '"><i class="ls-dot"></i>' + esc(proto) + '</span></span></div>' +

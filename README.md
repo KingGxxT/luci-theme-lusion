@@ -2,7 +2,7 @@
 
 > 融合 [MaoFan（猫点饭）](https://github.com/huladabang/luci-theme-maofan) 的柔和卡片 / 移动端体验 与 [Carbon](https://github.com/mrjoechen/luci-theme-carbon) 的极简悬浮侧栏 / 深浅色体系，为 OpenWrt / ImmortalWrt（23.05+ ucode LuCI）打造的现代主题。
 
-- 当前版本：**v0.1.6**（版本规则：`v0.1.0` → `v0.1.1` → `v0.1.2` …，每次更新只让最后一位 +1）
+- 当前版本：**v0.1.7**（版本规则：`v0.1.0` → `v0.1.1` → `v0.1.2` …，每次更新只让最后一位 +1）
 - 作者：[@cheneylaw](https://github.com/cheneylaw)
 - 协议：[Apache-2.0](LICENSE)
 
@@ -225,6 +225,10 @@ luci-theme-lusion/
 
 ## 📝 更新记录
 
+### v0.1.7
+- 首页「上网信息」的 IPv6 地址与 IPv6 前缀改为优先取 `wan6` 伴生接口（PPPoE / DHCP WAN 的 IPv6 通常挂在 `wan6` 上），并支持长地址自动换行显示
+- 版本号徽标升至 v0.1.7
+
 ### v0.1.6
 - 修复主按钮（保存并应用、与 NTP 服务器同步等）悬停时背景变浅导致白色文字看不清的问题：悬停保持渐变底色、只提亮并加深阴影
 - 禁用状态的按钮悬停不再变化
@@ -265,7 +269,7 @@ luci-theme-lusion/
 ### v0.1.0
 - 首个版本：首页仪表盘、可折叠卡片、PON 光模块卡片、悬浮侧栏、移动端菜单 + 分组 dock、深浅主题、壁纸登录页、一键安装脚本
 
-## 📝 当前版本说明（v0.1.6）
+## 📝 当前版本说明（v0.1.7）
 
 - 首页流量图为**页面打开后的实时采样曲线**（15 分钟窗口），暂无「今日 / 7 天」历史统计与 NAT 类型探测；
 - 已在 OpenWrt 23.05+ / ImmortalWrt 24.10 的 ucode LuCI 架构下编写，尚未覆盖 18.06 / 19.07（Lua LuCI）；
