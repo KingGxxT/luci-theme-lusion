@@ -1679,7 +1679,22 @@ body.ls-login-body[data-gradient="3"] .ls-login-gradient {
 	.ls-theme-btn { height: 32px; padding: 0 8px 0 9px; font-size: 12px; gap: 5px; max-width: 132px; }
 	.ls-theme-btn .ls-theme-name { overflow: hidden; text-overflow: ellipsis; }
 	.ls-theme-pop { position: fixed; right: 12px; top: 58px; }
-	.ls-indicators [data-indicator] { height: 32px; min-width: 32px; padding: 0 11px; border-radius: 10px; font-size: 12px; }
+	.ls-indicators [data-indicator] {
+		height: 34px;
+		min-width: 34px;
+		padding: 0 14px;
+		border-radius: 999px;
+		font-size: 13px;
+		color: var(--ls-text-2);
+		border-color: var(--ls-card-border);
+		box-shadow: none;
+	}
+	.ls-indicators [data-indicator][data-style="active"] {
+		color: var(--ls-green);
+		border-color: rgba(34, 197, 94, .5);
+		background-color: var(--ls-glass);
+		box-shadow: 0 0 0 2px rgba(34, 197, 94, .14);
+	}
 
 	.ls-table-scroll .table .td,
 	.ls-table-scroll .table .th { white-space: nowrap; }
