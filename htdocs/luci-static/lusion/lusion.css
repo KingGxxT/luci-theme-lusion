@@ -2205,8 +2205,6 @@ body.ls-login-body[data-gradient="3"] .ls-login-gradient {
 .ls-legend .lg-up { background: #2dd4bf; }
 .ls-chart svg { height: 214px; }
 .ls-chart .ls-grid-line { stroke: var(--ls-line); stroke-opacity: .7; }
-.ls-pt.down { fill: #fb923c; stroke: var(--ls-card); stroke-width: 1; }
-.ls-pt.up { fill: #2dd4bf; stroke: var(--ls-card); stroke-width: 1; }
 
 /* Resource gauges */
 .ls-rings { justify-content: space-around; gap: 6px; padding: 2px 0 12px; }

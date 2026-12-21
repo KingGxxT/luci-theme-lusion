@@ -379,18 +379,6 @@ function renderChart(samples, range) {
 		grid += '<line class="ls-grid-line" x1="0" y1="' + gy.toFixed(1) + '" x2="' + W + '" y2="' + gy.toFixed(1) + '"' + (g === 4 ? ' stroke-opacity="0"' : '') + '/>';
 	}
 
-	var dots = '';
-	if (n > 0) {
-		var step = Math.max(1, Math.ceil(n / 28));
-		for (var k = 0; k < n; k += step) {
-			dots += '<circle class="ls-pt down" cx="' + rx[k][0].toFixed(1) + '" cy="' + rx[k][1].toFixed(1) + '" r="2.7"/>' +
-				'<circle class="ls-pt up" cx="' + tx[k][0].toFixed(1) + '" cy="' + tx[k][1].toFixed(1) + '" r="2.7"/>';
-		}
-		if ((n - 1) % step !== 0)
-			dots += '<circle class="ls-pt down" cx="' + rx[n - 1][0].toFixed(1) + '" cy="' + rx[n - 1][1].toFixed(1) + '" r="2.7"/>' +
-				'<circle class="ls-pt up" cx="' + tx[n - 1][0].toFixed(1) + '" cy="' + tx[n - 1][1].toFixed(1) + '" r="2.7"/>';
-	}
-
 	var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true">' +
 		'<defs>' +
 		'<linearGradient id="ls-area-rx" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fb923c" stop-opacity=".34"/><stop offset="1" stop-color="#fb923c" stop-opacity="0"/></linearGradient>' +
@@ -400,7 +388,7 @@ function renderChart(samples, range) {
 		(txArea ? '<path d="' + txArea + '" fill="url(#ls-area-tx)"/>' : '') +
 		(rxLine ? '<path d="' + rxLine + '" fill="none" stroke="#fb923c" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>' : '') +
 		(txLine ? '<path d="' + txLine + '" fill="none" stroke="#2dd4bf" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>' : '') +
-		dots + '</svg>';
+		'</svg>';
 
 	var yLabels = '';
 	for (var yi = 4; yi >= 0; yi--)
