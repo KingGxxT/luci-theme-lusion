@@ -32,6 +32,7 @@
 		<nav class="ls-dock" id="ls-dock" aria-label="分组导航"></nav>
 
 		<script src="{{ media }}/lusion.js?v={{ lusion_version }}"></script>
+		<script>if (window.L && L.env) L.env.resource_version = (L.env.resource_version || '') + '-lusion{{ lusion_version }}';</script>
 		<script>L.require('menu-lusion')</script>
 		{% endif %}
 	</body>

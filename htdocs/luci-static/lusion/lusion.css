@@ -224,6 +224,21 @@ body.ls-body ::-webkit-scrollbar-thumb { background: var(--ls-track); border-rad
 .ls-logo.sm { width: 28px; height: 28px; border-radius: 9px; box-shadow: 0 4px 12px rgba(91, 124, 250, .3); }
 
 .ls-brand-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.ls-brand-title { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ls-brand-title strong { min-width: 0; }
+.ls-brand-ver {
+	flex: none;
+	font-style: normal;
+	font-size: 10px;
+	font-weight: 700;
+	line-height: 1.55;
+	letter-spacing: .2px;
+	color: var(--ls-accent);
+	background: var(--ls-active);
+	border: 1px solid var(--ls-line);
+	border-radius: 999px;
+	padding: 0 6px;
+}
 .ls-brand-text strong {
 	font-size: 17px;
 	font-weight: 800;
@@ -576,6 +591,7 @@ body.ls-menu-open .ls-mobile-panel { transform: none; opacity: 1; pointer-events
 	padding: 14px 14px 8px;
 }
 .ls-mobile-panel-head strong { font-size: 16px; }
+.ls-mobile-panel-head .ls-brand-ver { align-self: center; }
 .ls-mobile-panel-head .ls-icon-btn { margin-left: auto; }
 
 .ls-mobile-nav {

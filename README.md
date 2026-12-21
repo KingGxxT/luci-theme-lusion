@@ -2,7 +2,7 @@
 
 > 融合 [MaoFan（猫点饭）](https://github.com/huladabang/luci-theme-maofan) 的柔和卡片 / 移动端体验 与 [Carbon](https://github.com/mrjoechen/luci-theme-carbon) 的极简悬浮侧栏 / 深浅色体系，为 OpenWrt / ImmortalWrt（23.05+ ucode LuCI）打造的现代主题。
 
-- 当前版本：**v0.1.2**（版本规则：`v0.1.0` → `v0.1.1` → `v0.1.2` …，每次更新只让最后一位 +1）
+- 当前版本：**v0.1.3**（版本规则：`v0.1.0` → `v0.1.1` → `v0.1.2` …，每次更新只让最后一位 +1）
 - 作者：[@cheneylaw](https://github.com/cheneylaw)
 - 协议：[Apache-2.0](LICENSE)
 
@@ -225,6 +225,11 @@ luci-theme-lusion/
 
 ## 📝 更新记录
 
+### v0.1.3
+- 新增：PC 侧栏左上角品牌名称旁显示主题版本号（如 `v0.1.3`），移动端菜单面板标题同步显示
+- 修复：主题静态资源（CSS/JS 与 LuCI 视图脚本）按主题版本号刷新缓存，更新后浏览器不再沿用旧版首页脚本
+- 包含 v0.1.2 的全部取数修复（流量走 `network.device status`、内存/负载/租约/IPv6/物理接口解析等）
+
 ### v0.1.2
 - 首页流量统计改走 `network.device status` 的 `statistics.rx_bytes / tx_bytes`（与 Carbon 同一数据源），不再依赖 `/proc/net/dev`（rpcd 因 `/proc/net/dev` 是符号链接会拒绝读取，导致速率与曲线恒为 0）
 - 物理接口列表改由 `network.device status` + 系统设备表生成，自动跳过 VLAN 子接口（如 `pon.41`），PON 口排最前
@@ -243,7 +248,7 @@ luci-theme-lusion/
 ### v0.1.0
 - 首个版本：首页仪表盘、可折叠卡片、PON 光模块卡片、悬浮侧栏、移动端菜单 + 分组 dock、深浅主题、壁纸登录页、一键安装脚本
 
-## 📝 当前版本说明（v0.1.2）
+## 📝 当前版本说明（v0.1.3）
 
 - 首页流量图为**页面打开后的实时采样曲线**（15 分钟窗口），暂无「今日 / 7 天」历史统计与 NAT 类型探测；
 - 已在 OpenWrt 23.05+ / ImmortalWrt 24.10 的 ucode LuCI 架构下编写，尚未覆盖 18.06 / 19.07（Lua LuCI）；

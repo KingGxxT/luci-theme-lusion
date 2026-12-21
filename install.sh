@@ -170,7 +170,7 @@ else
 	fetch "$FILES_URL" "$FILES" || die "下载失败，请检查网络或指定 --version，例如 --version v0.1.0"
 	[ -s "$FILES" ] || die "文件包为空"
 	log "以文件方式安装（适用于 apk 固件 / 无 opkg 环境）..."
-	tar -xzf "$FILES" -C / || die "解压失败（需要足够空间与 / 写权限）"
+	( cd / && tar -xzf "$FILES" ) || die "解压失败（需要足够空间与 / 写权限）"
 	chmod 755 /usr/libexec/lusion-pon /etc/uci-defaults/85_luci-theme-lusion 2>/dev/null
 fi
 

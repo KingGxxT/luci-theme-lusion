@@ -62,7 +62,10 @@
 						<svg viewBox="0 0 48 48"><defs><linearGradient id="lsg-side" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b7cfa"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs><rect width="48" height="48" rx="14" fill="url(#lsg-side)"/><path d="M24 11 L37 33.5 H11 Z" fill="none" stroke="#fff" stroke-width="3.2" stroke-linejoin="round"/><path d="M24 11 V33.5" stroke="#fff" stroke-width="2.2" stroke-linecap="round" opacity=".55"/></svg>
 					</span>
 					<span class="ls-brand-text">
-						<strong>{{ brand_title }}</strong>
+						<span class="ls-brand-title">
+							<strong>{{ brand_title }}</strong>
+							<em class="ls-brand-ver" title="Lusion 主题版本">v{{ lusion_version }}</em>
+						</span>
 						<small>Lusion Theme</small>
 					</span>
 				</a>
@@ -85,6 +88,7 @@
 						<svg viewBox="0 0 48 48"><defs><linearGradient id="lsg-mob" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b7cfa"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs><rect width="48" height="48" rx="14" fill="url(#lsg-mob)"/><path d="M24 11 L37 33.5 H11 Z" fill="none" stroke="#fff" stroke-width="3.2" stroke-linejoin="round"/><path d="M24 11 V33.5" stroke="#fff" stroke-width="2.2" stroke-linecap="round" opacity=".55"/></svg>
 					</span>
 					<strong>{{ brand_title }}</strong>
+					<em class="ls-brand-ver" title="Lusion 主题版本">v{{ lusion_version }}</em>
 					<button type="button" class="ls-icon-btn" id="ls-mobile-close" aria-label="关闭菜单">✕</button>
 				</div>
 				<div class="ls-mobile-nav" id="ls-mobile-nav"></div>
