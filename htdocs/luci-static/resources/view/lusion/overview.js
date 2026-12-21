@@ -210,6 +210,67 @@ function parsePon(res) {
 	} catch (e) { return null; }
 }
 
+function parseUsb(res) {
+	if (!res || res.code !== 0 || !res.stdout) return [];
+	var s = String(res.stdout).trim();
+	var start = s.indexOf('{'), end = s.lastIndexOf('}');
+	if (start < 0 || end <= start) return [];
+	try {
+		var obj = JSON.parse(s.slice(start, end + 1));
+		var arr = obj && Array.isArray(obj.ports) ? obj.ports : [];
+		return arr.filter(function (p) {
+			return p && p.id;
+		}).map(function (p) {
+			return {
+				id: String(p.id),
+				name: p.name ? String(p.name) : String(p.id),
+				connected: p.connected === true,
+				maxSpeed: Number(p.maxSpeed) || 0,
+				devices: Array.isArray(p.devices) ? p.devices.filter(Boolean) : []
+			};
+		});
+	} catch (e) { return []; }
+}
+
+function usbSpeedText(v) {
+	var n = Number(v);
+	if (!isFinite(n) || n <= 0) return '—';
+	if (n >= 1000) {
+		var g = n / 1000;
+		return (g % 1 === 0 ? g.toFixed(0) : g.toFixed(1)) + ' Gbps';
+	}
+	return (n % 1 === 0 ? n.toFixed(0) : n.toFixed(1)) + ' Mbps';
+}
+
+function usbSpecText(maxSpeed) {
+	var n = Number(maxSpeed) || 0;
+	if (n >= 10000) return 'USB 3.1 Gen 2';
+	if (n >= 5000) return 'USB 3.0';
+	if (n >= 480) return 'USB 2.0';
+	if (n > 0) return 'USB 1.1';
+	return 'USB';
+}
+
+function usbPortFor(dev, d) {
+	if (!/^usb/i.test(dev)) return null;
+	var arr = (d && d.usbPorts) || [];
+	var want = String(dev).toLowerCase();
+	for (var i = 0; i < arr.length; i++) {
+		if (String(arr[i].id).toLowerCase() === want)
+			return arr[i];
+	}
+	return null;
+}
+
+function usbPrimaryDevice(p) {
+	var devs = (p && p.devices) || [];
+	for (var i = 0; i < devs.length; i++) {
+		if (String(devs[i].class) !== '09')
+			return devs[i];
+	}
+	return devs[0] || null;
+}
+
 /* ---------- chart ---------- */
 
 function niceMax(v) {
@@ -462,7 +523,8 @@ function collect() {
 		readTemps(),
 		fs.exec('/usr/libexec/lusion-pon').catch(function () { return null; }),
 		callTraffic().catch(function () { return null; }),
-		callWired().catch(function () { return null; })
+		callWired().catch(function () { return null; }),
+		fs.exec('/usr/libexec/lusion-usb').catch(function () { return null; })
 	]).then(function (r) {
 		var now = Date.now();
 		var d = {
@@ -477,6 +539,7 @@ function collect() {
 			connMax: r[9] != null ? parseInt(r[9], 10) : null,
 			temp: r[10],
 			pon: parsePon(r[11]),
+			usbPorts: parseUsb(r[14]),
 			now: now
 		};
 
@@ -1017,6 +1080,10 @@ function portIcon(n) {
 
 function portIsUp(n, d) {
 	if (/^pon/i.test(n)) return true;
+	if (/^usb/i.test(n)) {
+		var u = usbPortFor(n, d);
+		return !!(u && u.connected);
+	}
 	var di = d && d.devices && d.devices[n];
 	return !!(di && di.up && di.carrier !== false);
 }
@@ -1071,7 +1138,38 @@ function portIps(ifs) {
 	return ips;
 }
 
+function usbTooltipHtml(dev, d) {
+	var u = usbPortFor(dev, d) || { id: dev, name: portLabel(dev), connected: false, maxSpeed: 0, devices: [] };
+	var up = !!u.connected;
+	var label = u.name || portLabel(dev);
+	var spec = usbSpecText(u.maxSpeed);
+	var pd = usbPrimaryDevice(u);
+	var speed = (up && pd && pd.speed) ? usbSpeedText(pd.speed) : '—';
+	var nameTxt = (pd && pd.product) ? pd.product : (up ? '已连接设备' : '—');
+	var mfrTxt = (pd && pd.manufacturer) ? pd.manufacturer : '';
+	var vidpid = (pd && pd.vid && pd.pid) ? (String(pd.vid).toUpperCase() + ':' + String(pd.pid).toUpperCase()) : '';
+	var serial = (pd && pd.serial) ? pd.serial : '';
+	var devCount = (u.devices || []).length;
+
+	return '<div class="ls-port-tip-head">' +
+			'<div class="ls-port-tip-title"><span class="ls-ico">' + ICON.usb + '</span>' +
+			'<div><strong>' + esc(label) + '</strong><span class="dev">' + esc(u.id || dev) + '</span></div></div>' +
+			'<span class="ls-pill ' + (up ? 'ok' : 'err') + '"><i class="ls-dot"></i>' + (up ? '已连接' : '未连接') + '</span>' +
+		'</div>' +
+		'<div class="ls-port-tip-grid">' +
+			'<span class="k">接口规格</span><span class="v">' + esc(spec) + '</span>' +
+			'<span class="k">连接速率</span><span class="v">' + esc(speed) + '</span>' +
+			'<span class="k">设备名称</span><span class="v">' + esc(nameTxt) + '</span>' +
+			(mfrTxt ? '<span class="k">设备厂商</span><span class="v">' + esc(mfrTxt) + '</span>' : '') +
+			(vidpid ? '<span class="k">设备 ID</span><span class="v mono">' + esc(vidpid) + '</span>' : '') +
+			(serial ? '<span class="k">序列号</span><span class="v mono">' + esc(serial) + '</span>' : '') +
+		'</div>' +
+		'<div class="ls-port-tip-foot"><span>USB 端口状态每 3 秒刷新</span><span>' + (devCount ? '检测到 ' + devCount + ' 个设备' : '') + '</span></div>';
+}
+
 function portTooltipHtml(dev, d) {
+	if (/^usb/i.test(dev))
+		return usbTooltipHtml(dev, d);
 	var di = (d.devices && d.devices[dev]) || {};
 	var isPon = /^pon/i.test(dev);
 	var up = portIsUp(dev, d);
@@ -1183,6 +1281,8 @@ function shortLinkSpeed(speed) {
 }
 
 function portSubLabel(dev, d, up) {
+	if (/^usb/i.test(dev))
+		return up ? '已连接' : '未连接';
 	if (/^pon/i.test(dev)) {
 		var mode = d.pon && d.pon.mode ? String(d.pon.mode) : '';
 		if (/xgs|10g/i.test(mode)) return '10G';
@@ -1199,6 +1299,15 @@ function portSubLabel(dev, d, up) {
 
 function portFillPct(dev, d, up) {
 	if (/^pon/i.test(dev)) return 100;
+	if (/^usb/i.test(dev)) {
+		if (!up) return 0;
+		var u = usbPortFor(dev, d);
+		var pd = usbPrimaryDevice(u);
+		var spd = Number(pd && pd.speed) || 0;
+		var max = Number(u && u.maxSpeed) || 10000;
+		if (!spd) return 58;
+		return Math.max(15, Math.min(100, spd / max * 82));
+	}
 	if (!up) return 0;
 	var di = d.devices && d.devices[dev];
 	var link = parseLinkSpeed(di && di.speed);
@@ -1226,11 +1335,16 @@ function portList(d) {
 	});
 	names = names.slice(0, 10);
 
-	if (!names.length)
+	var have = {};
+	names.forEach(function (n) { have[String(n).toLowerCase()] = 1; });
+	var usbPorts = (d.usbPorts || []).filter(function (u) {
+		return u && u.id && !have[String(u.id).toLowerCase()];
+	});
+
+	if (!names.length && !usbPorts.length)
 		return '<div class="ls-empty">未发现网络端口</div>';
 
-	return '<div class="ls-ports">' + names.map(function (n) {
-		var isPon = /^pon/i.test(n);
+	var tiles = names.map(function (n) {
 		var up = portIsUp(n, d);
 		var label = portLabel(n);
 		var sub = portSubLabel(n, d, up);
@@ -1241,7 +1355,22 @@ function portList(d) {
 			'<span class="ls-port-name">' + esc(label) + '</span>' +
 			'<span class="ls-port-state">' + esc(sub) + '</span>' +
 			'<span class="ls-port-bar"><i style="width:' + pct.toFixed(0) + '%"></i></span></div>';
-	}).join('') + '</div>';
+	});
+
+	usbPorts.forEach(function (u) {
+		var id = u.id;
+		var up = !!u.connected;
+		var label = u.name || portLabel(id);
+		var sub = up ? '已连接' : '未连接';
+		var pct = portFillPct(id, d, up);
+		tiles.push('<div class="ls-port' + (up ? ' up' : '') + '" data-port="' + esc(id) + '" tabindex="0" role="button" aria-label="' + esc(label) + ' 接口信息">' +
+			'<span class="ls-port-ico">' + ICON.usb + '</span>' +
+			'<span class="ls-port-name">' + esc(label) + '</span>' +
+			'<span class="ls-port-state">' + esc(sub) + '</span>' +
+			'<span class="ls-port-bar"><i style="width:' + pct.toFixed(0) + '%"></i></span></div>');
+	});
+
+	return '<div class="ls-ports">' + tiles.join('') + '</div>';
 }
 
 /* ---------- view ---------- */

@@ -72,6 +72,9 @@
 				],
 				"/usr/libexec/lusion-latency": [
 					"exec"
+				],
+				"/usr/libexec/lusion-usb": [
+					"exec"
 				]
 			},
 			"uci": [
