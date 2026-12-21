@@ -122,7 +122,7 @@
 					</div>
 					<div class="ls-topbar-right">
 						<div class="ls-theme-picker" id="ls-theme-picker">
-							<button type="button" class="ls-theme-btn" id="ls-theme-btn" aria-haspopup="listbox" aria-expanded="false" data-current="{{ cur_theme }}" title="当前主题：{{ cur_theme }}，点击切换">
+							<button type="button" class="ls-theme-btn" id="ls-theme-btn" aria-haspopup="listbox" aria-expanded="false" data-current="{{ cur_theme }}" title="当前主题：{{ cur_theme }}，点击切换" aria-label="当前主题：{{ cur_theme }}，点击切换">
 								<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18h1.5a2 2 0 0 0 0-4H13a2 2 0 0 1 0-4h3.5A4.5 4.5 0 0 0 21 8.5C21 5.5 17 3 12 3Z"/><circle cx="7.5" cy="10.5" r="1" fill="currentColor" stroke="none"/><circle cx="10.5" cy="7" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="7" r="1" fill="currentColor" stroke="none"/></svg>
 								<span class="ls-theme-name">{{ cur_theme }}</span>
 								<svg class="ls-theme-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>

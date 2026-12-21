@@ -1861,8 +1861,9 @@ body.ls-login-body[data-gradient="3"] .ls-login-gradient {
 	.ls-mobile-brand { display: inline-flex; }
 	.ls-crumb { display: none; }
 	.ls-mode { display: none; }
-	.ls-theme-btn { height: 32px; padding: 0 8px 0 9px; font-size: 12px; gap: 5px; max-width: 132px; }
-	.ls-theme-btn .ls-theme-name { overflow: hidden; text-overflow: ellipsis; }
+	.ls-theme-btn { width: 32px; height: 32px; padding: 0; gap: 0; justify-content: center; max-width: none; }
+	.ls-theme-btn .ls-theme-name,
+	.ls-theme-btn .ls-theme-caret { display: none; }
 	.ls-theme-pop { position: fixed; right: 12px; top: 58px; }
 	.ls-indicators [data-indicator] {
 		height: 34px;

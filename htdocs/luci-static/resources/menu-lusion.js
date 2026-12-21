@@ -602,6 +602,7 @@ return baseclass.extend({
 						nameEl.textContent = cur.name;
 						btn.setAttribute('data-current', cur.name);
 						btn.setAttribute('title', '当前主题：' + cur.name + '，点击切换');
+						btn.setAttribute('aria-label', '当前主题：' + cur.name + '，点击切换');
 					}
 					render(themes, main);
 					loaded = true;
@@ -681,6 +682,7 @@ return baseclass.extend({
 					nameEl.textContent = cur;
 					btn.setAttribute('data-current', cur);
 					btn.setAttribute('title', '当前主题：' + cur + '，点击切换');
+					btn.setAttribute('aria-label', '当前主题：' + cur + '，点击切换');
 				}
 			});
 		}).catch(function () {});
