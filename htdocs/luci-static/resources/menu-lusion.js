@@ -303,18 +303,131 @@ return baseclass.extend({
 			E('span', {}, [ '主页' ])
 		]));
 
+		/* popup listing the second-level menu of the tapped dock module */
+		var pop = document.querySelector('#ls-dock-pop');
+		if (!pop) {
+			pop = E('div', { 'class': 'ls-dock-pop', id: 'ls-dock-pop', role: 'menu', hidden: true });
+			document.body.appendChild(pop);
+		}
+		var caret = document.querySelector('#ls-dock-pop-caret');
+		if (!caret) {
+			caret = E('span', { 'class': 'ls-dock-pop-caret', id: 'ls-dock-pop-caret', 'aria-hidden': 'true' });
+			document.body.appendChild(caret);
+		}
+
+		var openItem = null;
+
+		function closePop() {
+			if (openItem)
+				openItem.classList.remove('open');
+			openItem = null;
+			pop.hidden = true;
+			pop.style.left = '';
+			pop.style.bottom = '';
+			caret.hidden = true;
+		}
+
+		function positionPop(item) {
+			var r = item.getBoundingClientRect();
+			var vw = window.innerWidth, vh = window.innerHeight;
+			pop.hidden = false;
+			caret.hidden = false;
+			var pw = pop.offsetWidth, ph = pop.offsetHeight;
+			var cx = r.left + r.width / 2;
+			var left = Math.max(12, Math.min(vw - pw - 12, cx - pw / 2));
+			var bottom = vh - r.top + 12;
+			/* keep the popup fully on screen vertically */
+			if (vh - bottom - ph < 10)
+				bottom = Math.max(10, vh - ph - 10);
+			pop.style.left = left + 'px';
+			pop.style.bottom = bottom + 'px';
+			caret.style.left = Math.round(left + Math.max(20, Math.min(pw - 20, cx - left))) + 'px';
+			caret.style.bottom = (bottom - 7) + 'px';
+		}
+
+		function openPop(item, group) {
+			var children = ui.menu.getChildren(group).filter(function (c) { return !c.hidden; });
+
+			while (pop.firstChild)
+				pop.removeChild(pop.firstChild);
+
+			pop.appendChild(E('div', { 'class': 'ls-dock-pop-title' }, [ _(group.title) ]));
+
+			children.forEach(function (child) {
+				var parts = [ 'admin', group.name, child.name ];
+				var href = firstUrl(child, parts) || L.url.apply(L, parts);
+				var active = (self.path[1] === group.name && self.path[2] === child.name);
+				pop.appendChild(E('a', {
+					'class': 'ls-dock-pop-item' + (active ? ' active' : ''),
+					'href': href,
+					'role': 'menuitem',
+					'data-dock-child': child.name
+				}, [
+					spanHtml('ls-ico', iconFor(child, group.name)),
+					E('span', { 'class': 'ls-dock-pop-label' }, [ _(child.title) ])
+				]));
+			});
+
+			openItem = item;
+			item.classList.add('open');
+			positionPop(item);
+		}
+
 		this.groups.forEach(function (g) {
 			var active = (self.path[1] === g.name && !self.isHome);
-			var href = firstUrl(g, [ 'admin', g.name ]) || L.url('admin', g.name);
-			dock.appendChild(E('a', {
+			dock.appendChild(E('button', {
+				'type': 'button',
 				'class': 'ls-dock-item' + (active ? ' active' : ''),
-				'href': href,
-				'data-dock-group': g.name
+				'data-dock-group': g.name,
+				'aria-haspopup': 'menu',
+				'aria-expanded': 'false'
 			}, [
 				spanHtml('ls-ico', iconFor(g)),
 				E('span', {}, [ _(g.title) ])
 			]));
 		});
+
+		dock.addEventListener('click', function (ev) {
+			var item = ev.target.closest ? ev.target.closest('[data-dock-group]') : null;
+			if (!item)
+				return;
+			ev.preventDefault();
+			if (openItem === item) {
+				item.setAttribute('aria-expanded', 'false');
+				closePop();
+				return;
+			}
+			if (openItem)
+				openItem.setAttribute('aria-expanded', 'false');
+			var gname = item.getAttribute('data-dock-group');
+			var group = self.groups.filter(function (g) { return g.name === gname; })[0];
+			if (!group)
+				return;
+			item.setAttribute('aria-expanded', 'true');
+			openPop(item, group);
+		});
+
+		document.addEventListener('click', function (ev) {
+			if (!openItem)
+				return;
+			if (pop.contains(ev.target) || dock.contains(ev.target))
+				return;
+			if (openItem)
+				openItem.setAttribute('aria-expanded', 'false');
+			closePop();
+		});
+		document.addEventListener('keydown', function (ev) {
+			if (ev.key === 'Escape' && openItem) {
+				openItem.setAttribute('aria-expanded', 'false');
+				closePop();
+			}
+		});
+		window.addEventListener('resize', function () { if (openItem) positionPop(openItem); });
+		window.addEventListener('scroll', function (ev) {
+			if (!openItem || pop.contains(ev.target))
+				return;
+			positionPop(openItem);
+		}, true);
 	},
 
 	/* ---------- breadcrumb ---------- */
