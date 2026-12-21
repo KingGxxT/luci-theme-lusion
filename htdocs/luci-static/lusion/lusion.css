@@ -875,6 +875,7 @@ body.ls-menu-open .ls-mobile-panel { transform: none; opacity: 1; pointer-events
 	min-width: 0;
 }
 .ls-card-title .ls-ico { width: 17px; height: 17px; color: var(--ls-text-2); }
+.ls-card-title .ls-unit { font-size: 11px; font-weight: 600; color: var(--ls-text-3); letter-spacing: .01em; margin-left: -2px; }
 .ls-card-tools {
 	margin-left: auto;
 	display: flex;

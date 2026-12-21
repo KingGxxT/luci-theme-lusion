@@ -217,7 +217,8 @@ function renderChart(samples) {
 		'</svg>';
 
 	var yTopR = fmtRate(max), yMidR = fmtRate(max / 2);
-	var yTop = yTopR.v + (yTopR.u ? ' ' + yTopR.u : ''), yMid = yMidR.v;
+	var yUnit = yTopR.u || '';
+	var yTop = yTopR.v, yMid = yMidR.v;
 	var labelsX = '';
 	if (n > 0) {
 		/* 15-minute window: ticks at -10 min, -5 min, now (spread evenly while few samples) */
@@ -228,7 +229,7 @@ function renderChart(samples) {
 		labelsX = '<span>--:--</span><span>--:--</span><span>--:--</span>';
 	}
 
-	return '<div class="ls-chart">' +
+	return '<div class="ls-chart" data-unit="' + esc(yUnit) + '">' +
 		'<div class="ls-axis-y"><span>' + yTop + '</span><span>' + yMid + '</span><span>0</span></div>' +
 		'<div class="ls-chart-plot">' +
 		svg +
@@ -620,7 +621,7 @@ return view.extend({
 			'<div class="ls-grid">' +
 				'<section class="ls-card ls-col-8' + cardOpen('traffic') + '" data-card="traffic">' +
 					'<div class="ls-card-head">' +
-						'<div class="ls-card-title"><span class="ls-ico">' + ICON.traffic + '</span>实时流量</div>' +
+						'<div class="ls-card-title"><span class="ls-ico">' + ICON.traffic + '</span>实时流量<span class="ls-unit" id="ls-traffic-unit"></span></div>' +
 						'<div class="ls-card-tools"><span class="ls-legend"><span><i class="lg-down"></i>下载</span><span><i class="lg-up"></i>上传</span></span>' + cardToggle('traffic') + '</div>' +
 					'</div>' +
 					'<div class="ls-card-body" id="ls-traffic-body">' + renderChart(state.samples) + '</div>' +
@@ -683,6 +684,14 @@ return view.extend({
 			}
 		});
 
+		function syncTrafficUnit() {
+			var chart = root.querySelector('#ls-traffic-body .ls-chart');
+			var unitEl = root.querySelector('#ls-traffic-unit');
+			if (chart && unitEl)
+				unitEl.textContent = chart.getAttribute('data-unit') || '';
+		}
+		syncTrafficUnit();
+
 		/* live updates */
 		function update(next) {
 			var $ = function (id) { return root.querySelector('#' + id); };
@@ -695,7 +704,7 @@ return view.extend({
 			if ((el = $('ls-kpi-connbar')) && next.conn != null && next.connMax) el.style.width = Math.min(100, next.conn / next.connMax * 100).toFixed(1) + '%';
 			if ((el = $('ls-kpi-leases'))) el.innerHTML = next.leases.length + ' <small>台</small>';
 			if ((el = $('ls-client-count'))) el.textContent = next.leases.length + ' 台';
-			if ((el = $('ls-traffic-body'))) el.innerHTML = renderChart(state.samples);
+			if ((el = $('ls-traffic-body'))) { el.innerHTML = renderChart(state.samples); syncTrafficUnit(); }
 			if ((el = $('ls-resources-body'))) el.innerHTML = resourcesBody(next);
 			if ((el = $('ls-clients-body'))) el.innerHTML = clientsBody(next);
 			if ((el = $('ls-wan-body'))) el.innerHTML = wanInfoBody(next);
