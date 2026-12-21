@@ -294,7 +294,7 @@ function collect() {
 		var d = {
 			board: r[0] || {},
 			info: r[1] || {},
-			ifaces: (r[2] && r[2].interface) || [],
+			ifaces: Array.isArray(r[2]) ? r[2] : ((r[2] && r[2].interface) || []),
 			devices: r[3] || {},
 			leases: ((r[4] && r[4].dhcp_leases) || []).filter(Boolean),
 			mem: parseMeminfo(r[6]),
@@ -425,7 +425,12 @@ function resourcesBody(d) {
 	}
 
 	var load = (d.info && Array.isArray(d.info.load)) ? d.info.load : null;
-	html += '<div class="ls-loadline"><span>系统负载</span><span>' + (load ? load.slice(0, 3).map(function (n) { return Number(n).toFixed(2); }).join(' · ') : '--') + '</span></div>';
+	html += '<div class="ls-loadline"><span>系统负载</span><span>' + (load ? load.slice(0, 3).map(function (n) {
+			n = Number(n);
+			/* ubus system.info reports loadavg as uint32 fixed-point (x 65536) */
+			if (n > 1000) n = n / 65536;
+			return n.toFixed(2);
+		}).join(' · ') : '--') + '</span></div>';
 	return html;
 }
 
@@ -435,6 +440,8 @@ function clientsBody(d) {
 		return '<div class="ls-empty">暂无 DHCP 租约</div>';
 
 	return '<div class="ls-rows">' + rows.map(function (l, idx) {
+		var ip = l.ipaddr || l.ip || '';
+		var mac = l.macaddr || l.mac || '';
 		var name = l.hostname || '未知设备';
 		var letter = String(name).replace(/[^A-Za-z0-9\u4e00-\u9fa5]/g, '').charAt(0) || '?';
 		var exp = '永久租约';
@@ -444,8 +451,8 @@ function clientsBody(d) {
 		}
 		return '<div class="ls-row">' +
 			'<span class="ls-avatar a' + (idx % 5 + 1) + '">' + esc(letter) + '</span>' +
-			'<div class="ls-row-main"><div class="ls-row-title">' + esc(name) + '</div><div class="ls-row-sub">' + esc(l.ip || '--') + ' · ' + esc(l.mac || '--') + '</div></div>' +
-			'<div class="ls-row-side"><strong>' + esc(l.ip || '') + '</strong>' + esc(exp) + '</div></div>';
+			'<div class="ls-row-main"><div class="ls-row-title">' + esc(name) + '</div><div class="ls-row-sub">' + esc(ip || '--') + ' · ' + esc(mac || '--') + '</div></div>' +
+			'<div class="ls-row-side"><strong>' + esc(ip || '—') + '</strong>' + esc(exp) + '</div></div>';
 	}).join('') + '</div>';
 }
 

@@ -2,7 +2,7 @@
 
 > 融合 [MaoFan（猫点饭）](https://github.com/huladabang/luci-theme-maofan) 的柔和卡片 / 移动端体验 与 [Carbon](https://github.com/mrjoechen/luci-theme-carbon) 的极简悬浮侧栏 / 深浅色体系，为 OpenWrt / ImmortalWrt（23.05+ ucode LuCI）打造的现代主题。
 
-- 当前版本：**v0.1.0**（版本规则：`v0.1.0` → `v0.1.1` → `v0.1.2` …，每次更新只让最后一位 +1）
+- 当前版本：**v0.1.1**（版本规则：`v0.1.0` → `v0.1.1` → `v0.1.2` …，每次更新只让最后一位 +1）
 - 作者：[@cheneylaw](https://github.com/cheneylaw)
 - 协议：[Apache-2.0](LICENSE)
 
@@ -165,6 +165,15 @@ printf '{"present":true,"state":"%s","mode":"XGS-PON","rx":%s,"tx":%s,"temp":%s,
 chmod +x /etc/lusion/pon-hook.sh
 ```
 
+此外，仓库内置了适用于搭载 **zte-ponctl** 的中兴方案光猫（如 SG350H / F7607P，ZX279133 平台）的现成脚本：
+
+```sh
+cp /usr/share/lusion/pon-hook-zte.example.sh /etc/lusion/pon-hook.sh
+chmod +x /etc/lusion/pon-hook.sh
+```
+
+它会把 `zte-ponctl` 输出解析为 `state / mode / rx / tx / temp / voltage / model`，实测 SG350H 可显示：`O5 · XGS-PON · 收光 -18.9 dBm · 发光 4.4 dBm · 光衰 23.4 dB · 温度 30 °C · 电压 3.36 V`。
+
 ---
 
 ## 🎨 主题定制（颜色变量）
@@ -214,7 +223,19 @@ luci-theme-lusion/
 
 ---
 
-## 📝 当前版本说明（v0.1.0）
+## 📝 更新记录
+
+### v0.1.1
+- 修复：PC 侧栏 / 移动端菜单与 dock 不显示（LuCI 菜单脚本入口方法名写错）
+- 修复：首页 WAN 状态误报「网络未连接」、WAN 信息与速率全为 0 / `--`（`network.interface dump` 返回值解析错误）
+- 修复：客户端列表 IP / MAC 显示 `-- · --`（租约字段 `ipaddr` / `macaddr`）
+- 修复：系统负载数值放大 65536 倍（`system.info` 的 load 为定点数）
+- 新增：`/usr/share/lusion/pon-hook-zte.example.sh`（ZTE `zte-ponctl` 光猫 PON 采集脚本，SG350H 实测可用）
+
+### v0.1.0
+- 首个版本：首页仪表盘、可折叠卡片、PON 光模块卡片、悬浮侧栏、移动端菜单 + 分组 dock、深浅主题、壁纸登录页、一键安装脚本
+
+## 📝 当前版本说明（v0.1.1）
 
 - 首页流量图为**页面打开后的实时采样曲线**（15 分钟窗口），暂无「今日 / 7 天」历史统计与 NAT 类型探测；
 - 已在 OpenWrt 23.05+ / ImmortalWrt 24.10 的 ucode LuCI 架构下编写，尚未覆盖 18.06 / 19.07（Lua LuCI）；
