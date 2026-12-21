@@ -93,6 +93,47 @@
 			if (ev.key === 'Escape')
 				setMenuOpen(false);
 		});
+
+		initTableScroll();
+	}
+
+	/* LuCI CBI tables are wider than a phone screen; wrap them so they can scroll sideways
+	   instead of being clipped. Runs on initial load and whenever LuCI swaps the page view. */
+	function wrapTables() {
+		var root = document.getElementById('maincontent');
+		if (!root)
+			return;
+		if (window.innerWidth > 900)
+			return;
+		var tables = root.querySelectorAll('.table');
+		for (var i = 0; i < tables.length; i++) {
+			var t = tables[i];
+			var par = t.parentNode;
+			if (!par || (par.classList && par.classList.contains('ls-table-scroll')))
+				continue;
+			var w = document.createElement('div');
+			w.className = 'ls-table-scroll';
+			par.insertBefore(w, t);
+			w.appendChild(t);
+		}
+	}
+
+	function initTableScroll() {
+		wrapTables();
+		var root = document.getElementById('maincontent');
+		if (!root || !window.MutationObserver)
+			return;
+		var timer = null;
+		new MutationObserver(function () {
+			if (timer)
+				clearTimeout(timer);
+			timer = setTimeout(wrapTables, 30);
+		}).observe(root, { childList: true, subtree: true });
+		window.addEventListener('resize', function () {
+			if (timer)
+				clearTimeout(timer);
+			timer = setTimeout(wrapTables, 120);
+		});
 	}
 
 	window.Lusion = {

@@ -147,12 +147,16 @@ function currentPath() {
 
 /* First navigable leaf URL of a menu node. */
 function firstUrl(node, parts) {
-	var children = ui.menu.getChildren(node);
+	var children = ui.menu.getChildren(node).filter(function (c) { return !c.hidden; });
 	if (!children.length)
-		return L.url.apply(L, parts);
-	var child = children[0];
-	var sub = firstUrl(child, parts.concat([ child.name ]));
-	return sub || L.url.apply(L, parts.concat([ child.name ]));
+		return node.action ? L.url.apply(L, parts) : null;
+	for (var i = 0; i < children.length; i++) {
+		var child = children[i];
+		var sub = firstUrl(child, parts.concat([ child.name ]));
+		if (sub)
+			return sub;
+	}
+	return null;
 }
 
 return baseclass.extend({
@@ -300,25 +304,15 @@ return baseclass.extend({
 
 		this.groups.forEach(function (g) {
 			var active = (self.path[1] === g.name && !self.isHome);
-			var btn = E('button', {
-				type: 'button',
+			var href = firstUrl(g, [ 'admin', g.name ]) || L.url('admin', g.name);
+			dock.appendChild(E('a', {
 				'class': 'ls-dock-item' + (active ? ' active' : ''),
+				'href': href,
 				'data-dock-group': g.name
 			}, [
 				spanHtml('ls-ico', iconFor(g)),
 				E('span', {}, [ _(g.title) ])
-			]);
-			btn.addEventListener('click', function () {
-				if (window.Lusion && window.Lusion.openMenu)
-					window.Lusion.openMenu();
-				var target = document.querySelector('#ls-mobile-nav .ls-group[data-group="' + g.name + '"]');
-				if (target) {
-					if (target.classList.contains('collapsed'))
-						target.querySelector('.ls-group-head').click();
-					setTimeout(function () { target.scrollIntoView({ block: 'center' }); }, 60);
-				}
-			});
-			dock.appendChild(btn);
+			]));
 		});
 	},
 
