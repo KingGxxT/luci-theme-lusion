@@ -39,18 +39,19 @@
 	--ls-glass: rgba(255, 255, 255, .7);
 	--ls-sidebar-bg: rgba(255, 255, 255, .58);
 	--ls-sidebar-sheen: linear-gradient(155deg, rgba(255, 255, 255, .6), rgba(255, 255, 255, .06) 48%, rgba(255, 255, 255, .34));
-	--ls-liquid-bg: rgba(255, 255, 255, .36);
+	--ls-liquid-bg: rgba(238, 245, 255, .13);
 	--ls-liquid-sheen:
-		radial-gradient(120% 90% at 12% -10%, rgba(255, 255, 255, .85), rgba(255, 255, 255, 0) 55%),
-		radial-gradient(90% 80% at 110% 110%, rgba(139, 92, 246, .14), rgba(255, 255, 255, 0) 60%),
-		linear-gradient(160deg, rgba(255, 255, 255, .5) 0%, rgba(255, 255, 255, .12) 42%, rgba(255, 255, 255, .26) 100%);
-	--ls-liquid-rim: rgba(255, 255, 255, .72);
+		radial-gradient(110% 80% at 8% -10%, rgba(255, 255, 255, .44), rgba(255, 255, 255, 0) 48%),
+		radial-gradient(85% 70% at 108% 108%, rgba(91, 124, 250, .22), rgba(255, 255, 255, 0) 60%),
+		radial-gradient(55% 45% at 0% 105%, rgba(34, 211, 238, .16), rgba(255, 255, 255, 0) 68%),
+		linear-gradient(160deg, rgba(255, 255, 255, .14) 0%, rgba(255, 255, 255, .01) 45%, rgba(124, 147, 255, .08) 100%);
+	--ls-liquid-rim: rgba(255, 255, 255, .78);
 	--ls-liquid-shadow:
-		0 24px 56px rgba(15, 27, 45, .16),
-		0 4px 12px rgba(15, 27, 45, .06),
-		inset 0 1.5px 0 rgba(255, 255, 255, .85),
-		inset 0 -1px 0 rgba(255, 255, 255, .25),
-		inset 0 0 24px rgba(255, 255, 255, .28);
+		0 24px 56px rgba(15, 27, 45, .15),
+		0 4px 12px rgba(15, 27, 45, .05),
+		inset 0 1.5px 0 rgba(255, 255, 255, .88),
+		inset 0 -1px 0 rgba(255, 255, 255, .28),
+		inset 0 0 14px rgba(255, 255, 255, .08);
 	--ls-input-bg: #ffffff;
 	--ls-shadow: 0 10px 28px rgba(15, 27, 45, .07);
 	--ls-shadow-lg: 0 20px 50px rgba(15, 27, 45, .14);
@@ -111,18 +112,19 @@
 	--ls-glass: rgba(20, 26, 36, .64);
 	--ls-sidebar-bg: rgba(16, 22, 33, .58);
 	--ls-sidebar-sheen: linear-gradient(155deg, rgba(91, 124, 250, .2), rgba(255, 255, 255, .02) 48%, rgba(139, 92, 246, .14));
-	--ls-liquid-bg: rgba(16, 22, 34, .42);
+	--ls-liquid-bg: rgba(12, 18, 30, .28);
 	--ls-liquid-sheen:
-		radial-gradient(120% 90% at 12% -10%, rgba(255, 255, 255, .20), rgba(255, 255, 255, 0) 55%),
-		radial-gradient(90% 80% at 110% 110%, rgba(124, 147, 255, .22), rgba(255, 255, 255, 0) 60%),
-		linear-gradient(160deg, rgba(255, 255, 255, .12) 0%, rgba(255, 255, 255, .02) 42%, rgba(124, 147, 255, .10) 100%);
-	--ls-liquid-rim: rgba(255, 255, 255, .18);
+		radial-gradient(110% 80% at 8% -10%, rgba(255, 255, 255, .15), rgba(255, 255, 255, 0) 50%),
+		radial-gradient(85% 70% at 108% 108%, rgba(124, 147, 255, .22), rgba(255, 255, 255, 0) 62%),
+		radial-gradient(55% 45% at 0% 105%, rgba(34, 211, 238, .10), rgba(255, 255, 255, 0) 70%),
+		linear-gradient(160deg, rgba(255, 255, 255, .08) 0%, rgba(255, 255, 255, .01) 45%, rgba(124, 147, 255, .08) 100%);
+	--ls-liquid-rim: rgba(255, 255, 255, .22);
 	--ls-liquid-shadow:
-		0 26px 60px rgba(0, 0, 0, .5),
-		0 4px 14px rgba(0, 0, 0, .3),
-		inset 0 1.5px 0 rgba(255, 255, 255, .24),
+		0 26px 60px rgba(0, 0, 0, .46),
+		0 4px 14px rgba(0, 0, 0, .28),
+		inset 0 1.5px 0 rgba(255, 255, 255, .22),
 		inset 0 -1px 0 rgba(255, 255, 255, .05),
-		inset 0 0 28px rgba(124, 147, 255, .10);
+		inset 0 0 18px rgba(124, 147, 255, .08);
 	--ls-input-bg: rgba(12, 17, 25, .66);
 	--ls-shadow: 0 12px 34px rgba(0, 0, 0, .38);
 	--ls-shadow-lg: 0 24px 60px rgba(0, 0, 0, .55);
@@ -664,9 +666,9 @@ body.ls-body ::-webkit-scrollbar-thumb { background: var(--ls-track); border-rad
 	position: fixed;
 	inset: 0;
 	z-index: 70;
-	background: rgba(10, 15, 25, .28);
-	-webkit-backdrop-filter: blur(2px);
-	backdrop-filter: blur(2px);
+	background: rgba(10, 15, 25, .16);
+	-webkit-backdrop-filter: blur(0px);
+	backdrop-filter: blur(0px);
 	opacity: 0;
 	pointer-events: none;
 	transition: opacity .2s ease;
@@ -1980,8 +1982,8 @@ body.ls-login-body[data-gradient="3"] .ls-login-gradient {
 	background: var(--ls-liquid-sheen), var(--ls-liquid-bg);
 	border: 1px solid var(--ls-liquid-rim);
 	box-shadow: var(--ls-liquid-shadow);
-	-webkit-backdrop-filter: blur(34px) saturate(210%) brightness(1.05);
-	backdrop-filter: blur(34px) saturate(210%) brightness(1.05);
+	-webkit-backdrop-filter: blur(18px) saturate(240%) brightness(1.03);
+	backdrop-filter: blur(18px) saturate(240%) brightness(1.03);
 }
 
 .ls-sidebar { border-radius: 26px; }
@@ -1996,8 +1998,8 @@ body.ls-login-body[data-gradient="3"] .ls-login-gradient {
 	border-radius: inherit;
 	pointer-events: none;
 	background:
-		linear-gradient(115deg, rgba(255, 255, 255, .28) 0%, rgba(255, 255, 255, 0) 32%),
-		radial-gradient(70% 45% at 85% 0%, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0) 70%);
+		linear-gradient(115deg, rgba(255, 255, 255, .14) 0%, rgba(255, 255, 255, 0) 28%),
+		radial-gradient(60% 38% at 85% 0%, rgba(255, 255, 255, .10), rgba(255, 255, 255, 0) 70%);
 	mix-blend-mode: screen;
 }
 .ls-sidebar { position: fixed; }
@@ -2031,8 +2033,8 @@ body.ls-login-body[data-gradient="3"] .ls-login-gradient {
 	background: var(--ls-liquid-bg);
 	border-right: 1px solid var(--ls-liquid-rim);
 	border-bottom: 1px solid var(--ls-liquid-rim);
-	-webkit-backdrop-filter: blur(34px) saturate(210%) brightness(1.05);
-	backdrop-filter: blur(34px) saturate(210%) brightness(1.05);
+	-webkit-backdrop-filter: blur(18px) saturate(240%) brightness(1.03);
+	backdrop-filter: blur(18px) saturate(240%) brightness(1.03);
 	pointer-events: none;
 }
 .ls-dock-pop-caret[hidden] { display: none; }
