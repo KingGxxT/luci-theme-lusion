@@ -3,34 +3,92 @@
 		"description": "Lusion theme: read-only dashboard data and interface language switch",
 		"read": {
 			"ubus": {
-				"system": [ "board", "info" ],
-				"network.interface": [ "dump" ],
-				"network.device": [ "status" ],
-				"network.wireless": [ "status" ],
-				"luci-rpc": [ "getDHCPLeases", "getHostHints" ],
-				"file": [ "list", "read", "exec" ],
-				"uci": [ "get" ]
+				"system": [
+					"board",
+					"info"
+				],
+				"network.interface": [
+					"dump"
+				],
+				"network.device": [
+					"status"
+				],
+				"network.wireless": [
+					"status"
+				],
+				"luci-rpc": [
+					"getDHCPLeases",
+					"getHostHints"
+				],
+				"file": [
+					"list",
+					"read",
+					"exec"
+				],
+				"uci": [
+					"get"
+				],
+				"luci.client-traffic": [
+					"snapshot"
+				],
+				"luci.vantage": [
+					"wired",
+					"wireless"
+				]
 			},
 			"file": {
-				"/usr/libexec/lusion-pon": [ "exec" ],
-				"/proc/stat": [ "read" ],
-				"/proc/meminfo": [ "read" ],
-				"/proc/net/dev": [ "read" ],
-				"/proc/sys/net/netfilter/nf_conntrack_count": [ "read" ],
-				"/proc/sys/net/netfilter/nf_conntrack_max": [ "read" ],
-				"/sys/class/thermal/thermal_zone0/temp": [ "read" ],
-				"/sys/class/thermal/thermal_zone1/temp": [ "read" ],
-				"/sys/class/thermal/thermal_zone2/temp": [ "read" ],
-				"/sys/class/thermal/thermal_zone3/temp": [ "read" ],
-				"/sys/class/thermal/thermal_zone4/temp": [ "read" ]
+				"/usr/libexec/lusion-pon": [
+					"exec"
+				],
+				"/proc/stat": [
+					"read"
+				],
+				"/proc/meminfo": [
+					"read"
+				],
+				"/proc/net/dev": [
+					"read"
+				],
+				"/proc/sys/net/netfilter/nf_conntrack_count": [
+					"read"
+				],
+				"/proc/sys/net/netfilter/nf_conntrack_max": [
+					"read"
+				],
+				"/sys/class/thermal/thermal_zone0/temp": [
+					"read"
+				],
+				"/sys/class/thermal/thermal_zone1/temp": [
+					"read"
+				],
+				"/sys/class/thermal/thermal_zone2/temp": [
+					"read"
+				],
+				"/sys/class/thermal/thermal_zone3/temp": [
+					"read"
+				],
+				"/sys/class/thermal/thermal_zone4/temp": [
+					"read"
+				],
+				"/usr/libexec/lusion-latency": [
+					"exec"
+				]
 			},
-			"uci": [ "luci", "lusion" ]
+			"uci": [
+				"luci",
+				"lusion"
+			]
 		},
 		"write": {
 			"ubus": {
-				"uci": [ "set", "commit" ]
+				"uci": [
+					"set",
+					"commit"
+				]
 			},
-			"uci": [ "luci" ]
+			"uci": [
+				"luci"
+			]
 		}
 	}
 }

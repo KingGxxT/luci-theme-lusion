@@ -17,6 +17,8 @@ var callInfo = rpc.declare({ object: 'system', method: 'info', expect: { '': {} 
 var callIfaces = rpc.declare({ object: 'network.interface', method: 'dump', expect: { 'interface': [] } });
 var callDevices = rpc.declare({ object: 'network.device', method: 'status', expect: { '': {} } });
 var callLeases = rpc.declare({ object: 'luci-rpc', method: 'getDHCPLeases', expect: { '': {} } });
+var callTraffic = rpc.declare({ object: 'luci.client-traffic', method: 'snapshot', expect: { '': {} } });
+var callWired = rpc.declare({ object: 'luci.vantage', method: 'wired', expect: { '': {} } });
 
 var CARD_KEY = 'lusion-cards-collapsed';
 var MAX_SAMPLES = 300;      /* 300 × 3 s = 15 minutes */
@@ -38,6 +40,16 @@ var ICON = {
 	ports: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 10v4M11 10v4M15 10v4"/></svg>',
 	port: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="9" rx="2"/><path d="M8 17v3M16 17v3M8 12h8"/></svg>',
 	usb: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v14M12 3l-2.5 2.5M12 3l2.5 2.5"/><circle cx="12" cy="19" r="2"/><path d="M12 13l-4-2.5M12 11l4-2.5"/></svg>',
+	cpu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/></svg>',
+	mem: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 17v3M12 17v3M17 17v3M7 11h10"/></svg>',
+	temp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"/><path d="M12 9v7"/></svg>',
+	pulse: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2.2-6 4.2 12 2.2-6H21"/></svg>',
+	dns: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h7M11 16.5h7"/></svg>',
+	ethernet: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v5M11 5v5M15 5v5M19 5v5M6 13h12v6H6z"/></svg>',
+	wave: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h2.5l2-5.5 2.5 11 2.5-8 2 5 2-2.5H22"/></svg>',
+	layers: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg>',
+	storage: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>',
+	refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 4v7h-7"/></svg>',
 	logo: '<svg viewBox="0 0 48 48"><defs><linearGradient id="lsg-hero" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b7cfa"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs><rect width="48" height="48" rx="14" fill="url(#lsg-hero)"/><path d="M24 11 L37 33.5 H11 Z" fill="none" stroke="#fff" stroke-width="3.2" stroke-linejoin="round"/><path d="M24 11 V33.5" stroke="#fff" stroke-width="2.2" stroke-linecap="round" opacity=".55"/></svg>'
 };
 
@@ -80,6 +92,52 @@ function fmtTime(ts) {
 	var d = new Date(ts);
 	var p = function (n) { return (n < 10 ? '0' : '') + n; };
 	return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+}
+
+function fmtClock(ts) {
+	var d = new Date(ts);
+	var p = function (n) { return (n < 10 ? '0' : '') + n; };
+	return p(d.getHours()) + ':' + p(d.getMinutes());
+}
+
+function fmtDay(ts) {
+	var d = new Date(ts);
+	var p = function (n) { return (n < 10 ? '0' : '') + n; };
+	return p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+
+var HISTORY_KEY = 'lusion-traffic-history';
+
+function loadHistory() {
+	try {
+		var v = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+		if (!Array.isArray(v)) return [];
+		var cutoff = Date.now() - 7 * 86400000;
+		return v.filter(function (p) {
+			return p && typeof p.t === 'number' && p.t >= cutoff && isFinite(p.rx) && isFinite(p.tx);
+		});
+	} catch (e) { return []; }
+}
+
+function saveHistory() {
+	try { localStorage.setItem(HISTORY_KEY, JSON.stringify(state.history)); } catch (e) {}
+}
+
+function recordHistory(now, rx, tx) {
+	if (rx == null || tx == null) return;
+	var h = state.history;
+	var bucket = Math.floor(now / 60000);
+	var last = h[h.length - 1];
+	var pt = { t: Math.floor(now / 1000) * 1000, rx: Math.round(rx), tx: Math.round(tx) };
+	if (last && Math.floor(last.t / 60000) === bucket) {
+		h[h.length - 1] = pt;
+		return;
+	}
+	h.push(pt);
+	var cutoff = now - 7 * 86400000;
+	while (h.length && h[0].t < cutoff) h.shift();
+	if (h.length > 10080) h.splice(0, h.length - 10080);
+	saveHistory();
 }
 
 /* ---------- parsers ---------- */
@@ -175,19 +233,74 @@ function smoothPath(pts) {
 	return d;
 }
 
-function renderChart(samples) {
-	var W = 640, H = 196, PAD = 6;
+function rateUnitScale(bits) {
+	if (bits >= 1e9) return 1e9;
+	if (bits >= 1e6) return 1e6;
+	if (bits >= 1e3) return 1e3;
+	return 1;
+}
+
+function rateUnitName(scale) {
+	return scale === 1e9 ? 'Gbps' : scale === 1e6 ? 'Mbps' : scale === 1e3 ? 'Kbps' : 'bps';
+}
+
+function niceNumLabel(v) {
+	if (v >= 100) return v.toFixed(0);
+	if (v >= 10) return (Math.round(v * 10) / 10).toString();
+	return (Math.round(v * 100) / 100).toString();
+}
+
+function downsample(list, maxN) {
+	if (list.length <= maxN) return list;
+	var out = [], step = list.length / maxN;
+	for (var i = 0; i < maxN; i++) {
+		var a = Math.floor(i * step), b = Math.max(a + 1, Math.floor((i + 1) * step)), b2 = Math.min(list.length, b);
+		var rx = 0, tx = 0, c = 0, t = list[a].t;
+		for (var j = a; j < b2; j++) {
+			rx += list[j].rx; tx += list[j].tx; c++;
+			t = list[j].t;
+		}
+		out.push({ t: t, rx: c ? rx / c : 0, tx: c ? tx / c : 0 });
+	}
+	return out;
+}
+
+function trafficSamples(range) {
+	var now = Date.now();
+	var live = state.samples || [];
+	var firstLive = live.length ? live[0].t : Infinity;
+	var hist = (state.history || []).filter(function (p) { return p && p.t < firstLive - 1000; });
+	var all = hist.concat(live.map(function (p) { return { t: p.t, rx: p.rx || 0, tx: p.tx || 0 }; }));
+	if (range === 'today') {
+		var d0 = new Date(now); d0.setHours(0, 0, 0, 0);
+		all = all.filter(function (p) { return p.t >= d0.getTime(); });
+		return downsample(all, 180);
+	}
+	if (range === '7d') {
+		var cutoff = now - 7 * 86400000;
+		all = all.filter(function (p) { return p.t >= cutoff; });
+		return downsample(all, 180);
+	}
+	all = all.filter(function (p) { return p.t >= now - 15 * 60000; });
+	return downsample(all, 300);
+}
+
+function renderChart(samples, range) {
+	samples = samples || [];
+	range = range || state.range || '15m';
+	var W = 680, H = 190, PAD = 8;
 	var peak = 0;
 	samples.forEach(function (s) { peak = Math.max(peak, s.rx, s.tx); });
-	/* round the axis in bits/s so labels stay nice (1 / 2 / 5 Mbps ...) */
-	var max = niceMax(Math.max(peak * 8 * 1.15, 8192)) / 8;
+	var maxBits = niceMax(Math.max(peak * 8 * 1.15, 8192));
+	var scale = rateUnitScale(maxBits);
+	var unit = rateUnitName(scale);
+	var max = maxBits / 8;
 	var n = samples.length;
-	var slot = W / (MAX_SAMPLES - 1);
 
 	function pts(key) {
 		var out = [];
 		for (var i = 0; i < n; i++) {
-			var x = W - (n - 1 - i) * slot;
+			var x = n <= 1 ? W / 2 : i * W / (n - 1);
 			var y = H - PAD - (Math.min(samples[i][key], max) / max) * (H - PAD * 2);
 			out.push([ x, y ]);
 		}
@@ -205,46 +318,68 @@ function renderChart(samples) {
 		grid += '<line class="ls-grid-line" x1="0" y1="' + gy.toFixed(1) + '" x2="' + W + '" y2="' + gy.toFixed(1) + '"' + (g === 4 ? ' stroke-opacity="0"' : '') + '/>';
 	}
 
+	var dots = '';
+	if (n > 0) {
+		var step = Math.max(1, Math.ceil(n / 28));
+		for (var k = 0; k < n; k += step) {
+			dots += '<circle class="ls-pt down" cx="' + rx[k][0].toFixed(1) + '" cy="' + rx[k][1].toFixed(1) + '" r="2.7"/>' +
+				'<circle class="ls-pt up" cx="' + tx[k][0].toFixed(1) + '" cy="' + tx[k][1].toFixed(1) + '" r="2.7"/>';
+		}
+		if ((n - 1) % step !== 0)
+			dots += '<circle class="ls-pt down" cx="' + rx[n - 1][0].toFixed(1) + '" cy="' + rx[n - 1][1].toFixed(1) + '" r="2.7"/>' +
+				'<circle class="ls-pt up" cx="' + tx[n - 1][0].toFixed(1) + '" cy="' + tx[n - 1][1].toFixed(1) + '" r="2.7"/>';
+	}
+
 	var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true">' +
 		'<defs>' +
-		'<linearGradient id="ls-area-rx" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5a524" stop-opacity=".34"/><stop offset="1" stop-color="#f5a524" stop-opacity="0"/></linearGradient>' +
-		'<linearGradient id="ls-area-tx" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22d3ee" stop-opacity=".26"/><stop offset="1" stop-color="#22d3ee" stop-opacity="0"/></linearGradient>' +
+		'<linearGradient id="ls-area-rx" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fb923c" stop-opacity=".34"/><stop offset="1" stop-color="#fb923c" stop-opacity="0"/></linearGradient>' +
+		'<linearGradient id="ls-area-tx" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2dd4bf" stop-opacity=".28"/><stop offset="1" stop-color="#2dd4bf" stop-opacity="0"/></linearGradient>' +
 		'</defs>' + grid +
 		(rxArea ? '<path d="' + rxArea + '" fill="url(#ls-area-rx)"/>' : '') +
 		(txArea ? '<path d="' + txArea + '" fill="url(#ls-area-tx)"/>' : '') +
-		(rxLine ? '<path d="' + rxLine + '" fill="none" stroke="#f5a524" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>' : '') +
-		(txLine ? '<path d="' + txLine + '" fill="none" stroke="#22d3ee" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>' : '') +
-		'</svg>';
+		(rxLine ? '<path d="' + rxLine + '" fill="none" stroke="#fb923c" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>' : '') +
+		(txLine ? '<path d="' + txLine + '" fill="none" stroke="#2dd4bf" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>' : '') +
+		dots + '</svg>';
 
-	var yTopR = fmtRate(max), yMidR = fmtRate(max / 2);
-	var yUnit = yTopR.u || '';
-	var yTop = yTopR.v, yMid = yMidR.v;
+	var yLabels = '';
+	for (var yi = 4; yi >= 0; yi--)
+		yLabels += '<span>' + niceNumLabel(maxBits * yi / 4 / scale) + '</span>';
+
 	var labelsX = '';
 	if (n > 0) {
-		/* 15-minute window: ticks at -10 min, -5 min, now (spread evenly while few samples) */
-		var i1 = n >= 20 ? Math.max(0, n - 201) : 0;
-		var i2 = n >= 20 ? Math.max(0, n - 101) : Math.floor((n - 1) / 2);
-		labelsX = '<span>' + fmtTime(samples[i1].t) + '</span><span>' + fmtTime(samples[i2].t) + '</span><span>' + fmtTime(samples[n - 1].t) + '</span>';
+		var tickFmt = range === '7d' ? fmtDay : fmtClock;
+		var span = n > 1 ? samples[n - 1].t - samples[0].t : 0;
+		if (range === '15m' && span < 10 * 60000) tickFmt = fmtTime;
+		var xs = [];
+		for (var ti = 0; ti < 5; ti++) {
+			var idx = n <= 1 ? 0 : Math.round((n - 1) * ti / 4);
+			xs.push('<span>' + (n <= 1 && ti > 0 ? '' : tickFmt(samples[idx].t)) + '</span>');
+		}
+		labelsX = xs.join('');
 	} else {
-		labelsX = '<span>--:--</span><span>--:--</span><span>--:--</span>';
+		labelsX = '<span>--:--</span><span>--:--</span><span>--:--</span><span>--:--</span><span>--:--</span>';
 	}
 
-	return '<div class="ls-chart" data-unit="' + esc(yUnit) + '">' +
-		'<div class="ls-axis-y"><span>' + yTop + '</span><span>' + yMid + '</span><span>0</span></div>' +
-		'<div class="ls-chart-plot">' +
-		svg +
-		'<div class="ls-axis-x">' + labelsX + '</div>' +
+	return '<div class="ls-traffic-wrap">' +
+		'<div class="ls-legend"><span><i class="lg-down"></i>下载 (' + esc(unit) + ')</span><span><i class="lg-up"></i>上传 (' + esc(unit) + ')</span></div>' +
+		'<div class="ls-chart">' +
+		'<div class="ls-axis-y">' + yLabels + '</div>' +
+		'<div class="ls-chart-plot">' + svg + '<div class="ls-axis-x">' + labelsX + '</div></div>' +
 		'</div></div>';
 }
 
-function ringSvg(pct, color, label, text) {
-	var r = 34, c = 2 * Math.PI * r;
+function gaugeSvg(pct, id, c1, c2, label, text, icon) {
+	var r = 35, C = 2 * Math.PI * r, ARC = C * 0.75;
 	var p = Math.max(0, Math.min(100, pct || 0));
-	var dash = (p / 100 * c).toFixed(1);
+	var dash = (p / 100 * ARC).toFixed(1);
 	return '<div class="ls-ring">' +
-		'<svg viewBox="0 0 84 84"><circle class="ls-ring-track" cx="42" cy="42" r="' + r + '"/>' +
-		(p > 0.5 ? '<circle class="ls-ring-val" cx="42" cy="42" r="' + r + '" stroke="' + color + '" stroke-dasharray="' + dash + ' ' + c.toFixed(1) + '"/>' : '') +
-		'</svg><div class="ls-ring-num">' + esc(text) + '</div><div class="ls-ring-label">' + esc(label) + '</div></div>';
+		'<div class="ls-ring-wrap"><svg viewBox="0 0 88 88">' +
+		'<defs><linearGradient id="ls-gg-' + id + '" x1="0" y1="1" x2="1" y2="0">' +
+		'<stop offset="0" stop-color="' + c1 + '"/><stop offset="1" stop-color="' + c2 + '"/></linearGradient></defs>' +
+		'<circle class="ls-ring-track" cx="44" cy="44" r="' + r + '" stroke-dasharray="' + ARC.toFixed(1) + ' ' + C.toFixed(1) + '" transform="rotate(135 44 44)"/>' +
+		(p > 0.5 ? '<circle class="ls-ring-val" cx="44" cy="44" r="' + r + '" stroke="url(#ls-gg-' + id + ')" stroke-dasharray="' + dash + ' ' + C.toFixed(1) + '" transform="rotate(135 44 44)"/>' : '') +
+		'</svg><div class="ls-ring-num">' + esc(text) + '</div></div>' +
+		'<div class="ls-ring-label"><span class="ls-ring-ico">' + icon + '</span><span>' + esc(label) + '</span></div></div>';
 }
 
 /* ---------- state ---------- */
@@ -258,6 +393,12 @@ var state = {
 	portTipPinned: null,
 	samples: [],
 	pon: null,
+	history: loadHistory(),
+	range: '15m',
+	latency: null,
+	latencyBusy: false,
+	clientPorts: {},
+	clientTraffic: {},
 	collapsed: (function () {
 		try {
 			var v = JSON.parse(localStorage.getItem(CARD_KEY) || '[]');
@@ -319,7 +460,9 @@ function collect() {
 		readText('/proc/sys/net/netfilter/nf_conntrack_count'),
 		readText('/proc/sys/net/netfilter/nf_conntrack_max'),
 		readTemps(),
-		fs.exec('/usr/libexec/lusion-pon').catch(function () { return null; })
+		fs.exec('/usr/libexec/lusion-pon').catch(function () { return null; }),
+		callTraffic().catch(function () { return null; }),
+		callWired().catch(function () { return null; })
 	]).then(function (r) {
 		var now = Date.now();
 		var d = {
@@ -336,6 +479,21 @@ function collect() {
 			pon: parsePon(r[11]),
 			now: now
 		};
+
+		if (r[12] && r[12].clients && typeof r[12].clients === 'object') {
+			d.clientTraffic = r[12].clients;
+			state.clientTraffic = d.clientTraffic;
+		} else {
+			d.clientTraffic = state.clientTraffic || {};
+		}
+		var ports = {};
+		if (r[13] && Array.isArray(r[13].hosts)) {
+			r[13].hosts.forEach(function (h) {
+				if (h && h.mac && h.port) ports[String(h.mac).toUpperCase()] = h.port;
+			});
+			state.clientPorts = ports;
+		}
+		d.clientPorts = state.clientPorts || {};
 
 		var cpu = parseCpu(r[5]);
 		if (cpu && state.prevCpu) {
@@ -416,6 +574,9 @@ function collect() {
 			state.samples.push({ t: now, rx: d.rx || 0, tx: d.tx || 0 });
 		if (state.samples.length > MAX_SAMPLES)
 			state.samples.splice(0, state.samples.length - MAX_SAMPLES);
+		if (d.rx != null)
+			recordHistory(now, d.rx, d.tx);
+		maybeRefreshLatency(d);
 
 		return d;
 	});
@@ -478,35 +639,30 @@ function resourcesBody(d) {
 	var cpu = d.cpu != null ? d.cpu : null;
 	var memPct = d.mem ? d.mem.used / d.mem.total * 100 : null;
 	var temp = d.temp != null ? d.temp : null;
-	var tempColor = temp != null && temp >= 70 ? '#ef4444' : '#22c55e';
+	var hot = temp != null && temp >= 70;
 	var html = '<div class="ls-rings">' +
-		ringSvg(cpu || 0, '#5b7cfa', 'CPU', cpu != null ? cpu.toFixed(0) + '%' : '--') +
-		ringSvg(memPct || 0, '#f5a524', '内存', memPct != null ? memPct.toFixed(0) + '%' : '--') +
-		ringSvg(temp != null ? Math.min(100, temp) : 0, tempColor, '温度', temp != null ? temp.toFixed(0) + '°C' : '--') +
+		gaugeSvg(cpu || 0, 'cpu', '#6366f1', '#a78bfa', 'CPU', cpu != null ? cpu.toFixed(0) + '%' : '--', ICON.cpu) +
+		gaugeSvg(memPct || 0, 'mem', '#f59e0b', '#fb923c', '内存', memPct != null ? memPct.toFixed(0) + '%' : '--', ICON.mem) +
+		gaugeSvg(temp != null ? Math.min(100, temp) : 0, 'temp', hot ? '#ef4444' : '#10b981', hot ? '#f87171' : '#6ee7b7', '温度', temp != null ? temp.toFixed(0) + '°C' : '--', ICON.temp) +
 		'</div>';
 
-	if (d.mem) {
-		var usedP = d.mem.used / d.mem.total * 100;
-		var cacheP = d.mem.cache / d.mem.total * 100;
-		var freeP = Math.max(0, 100 - usedP - cacheP);
-		html += '<div class="ls-membar"><i class="m-used" style="width:' + usedP.toFixed(1) + '%"></i><i class="m-cache" style="width:' + cacheP.toFixed(1) + '%"></i><i class="m-free" style="width:' + freeP.toFixed(1) + '%"></i></div>' +
-			'<div class="ls-meminfo">' +
-			'<span class="mi used"><i></i>已用 ' + fmtBytes(d.mem.used) + '</span>' +
-			'<span class="mi cache"><i></i>缓存 ' + fmtBytes(d.mem.cache) + '</span>' +
-			'<span class="mi free"><i></i>空闲 ' + fmtBytes(d.mem.free) + '</span>' +
-			'</div>';
+	var used = d.mem ? fmtBytes(d.mem.used) : '--';
+	var cache = d.mem ? fmtBytes(d.mem.cache) : '--';
+	var root = d.info && d.info.root ? d.info.root : null;
+	var space = '--', spaceTip = '根文件系统空间';
+	if (root && root.total) {
+		var rt = Number(root.total) * 1024;
+		var ra = Number(root.avail != null ? root.avail : root.free) * 1024;
+		space = fmtBytes(rt);
+		spaceTip += '：可用 ' + fmtBytes(ra) + ' / 共 ' + fmtBytes(rt);
 	}
-
-	var load = (d.info && Array.isArray(d.info.load)) ? d.info.load : null;
-	html += '<div class="ls-loadline"><span>系统负载</span><span>' + (load ? load.slice(0, 3).map(function (n) {
-			n = Number(n);
-			/* ubus system.info reports loadavg as uint32 fixed-point (x 65536) */
-			if (n > 1000) n = n / 65536;
-			return n.toFixed(2);
-		}).join(' · ') : '--') + '</span></div>';
+	html += '<div class="ls-restats">' +
+		'<div class="ls-restat used" title="已用内存 ' + esc(used) + '"><span class="ls-restat-k">' + ICON.mem + '<span>已用</span></span><strong>' + esc(used) + '</strong></div>' +
+		'<div class="ls-restat cache" title="缓存与缓冲 ' + esc(cache) + '"><span class="ls-restat-k">' + ICON.layers + '<span>缓存</span></span><strong>' + esc(cache) + '</strong></div>' +
+		'<div class="ls-restat space" title="' + esc(spaceTip) + '"><span class="ls-restat-k">' + ICON.storage + '<span>空间</span></span><strong>' + esc(space) + '</strong></div>' +
+		'</div>';
 	return html;
 }
-
 
 /* ---------- online host device icons (firmware OUI database + type hints) ---------- */
 
@@ -660,12 +816,42 @@ function resolveClientIcons(scope) {
 	});
 }
 
+function trafficForMac(mac, d) {
+	var c = (d && d.clientTraffic) || {};
+	var k = String(mac || '').toUpperCase();
+	return c[k] || c[k.toLowerCase()] || null;
+}
+
+function clientConnInfo(mac, d) {
+	var port = (d.clientPorts || {})[String(mac || '').toUpperCase()] || '';
+	return {
+		txt: '有线',
+		sub: port ? String(port).toUpperCase() : '',
+		title: port ? '有线 · ' + String(port).toUpperCase() : '有线连接'
+	};
+}
+
+function clientActiveCount(d) {
+	var n = 0;
+	(d.leases || []).forEach(function (l) {
+		var t = trafficForMac(l.macaddr || l.mac || '', d);
+		if (t && ((Number(t.download_bytes_per_sec) || 0) + (Number(t.upload_bytes_per_sec) || 0) > 0 || Number(t.connections) > 0))
+			n++;
+	});
+	return n;
+}
+
+function clientStatText(d) {
+	return clientActiveCount(d) + ' / ' + (d.leases || []).length + ' 在线';
+}
+
 function clientsBody(d) {
 	var rows = d.leases.slice(0, 6);
 	if (!rows.length)
 		return '<div class="ls-empty">暂无 DHCP 租约</div>';
 
-	return '<div class="ls-rows">' + rows.map(function (l, idx) {
+	var head = '<div class="ls-ct-head"><span>设备</span><span>IP 地址</span><span>连接方式</span><span>速率</span></div>';
+	var body = rows.map(function (l, idx) {
 		var ip = l.ipaddr || l.ip || '';
 		var mac = l.macaddr || l.mac || '';
 		var name = l.hostname || '未知设备';
@@ -676,45 +862,108 @@ function clientsBody(d) {
 			exp = left >= 3600 ? Math.floor(left / 3600) + ' 小时后到期' : Math.max(1, Math.floor(left / 60)) + ' 分钟后到期';
 		}
 		var ic = hostIconCache[String(mac).toUpperCase()];
-		return '<div class="ls-row">' +
+		var conn = clientConnInfo(mac, d);
+		var tr = trafficForMac(mac, d);
+		var down = tr ? Number(tr.download_bytes_per_sec) || 0 : 0;
+		var up = tr ? Number(tr.upload_bytes_per_sec) || 0 : 0;
+		var r = fmtRate(down + up);
+		var active = (down + up) > 0;
+		var connTxt = conn.sub ? conn.txt + ' · ' + conn.sub : conn.txt;
+
+		return '<div class="ls-crow" title="' + esc(name + ' · ' + mac + ' · ' + exp) + '">' +
+			'<div class="ls-crow-dev">' +
 			'<span class="ls-avatar a' + (idx % 5 + 1) + (ic ? ' has-oui' : '') + '" data-mac="' + esc(mac) + '" data-hostname="' + esc(l.hostname || '') + '"' + (ic ? ' data-icon-done="1" title="' + esc(ic.title || '') + '"' : '') + '>' +
 			(ic ? avatarIconMarkup(ic) : '<span class="ls-avatar-letter">' + esc(letter) + '</span>') + '</span>' +
-			'<div class="ls-row-main"><div class="ls-row-title">' + esc(name) + '</div><div class="ls-row-sub">' + esc(ip || '--') + ' · ' + esc(mac || '--') + '</div></div>' +
-			'<div class="ls-row-side"><strong>' + esc(ip || '—') + '</strong>' + esc(exp) + '</div></div>';
-	}).join('') + '</div>';
+			'<span class="ls-crow-name">' + esc(name) + '</span></div>' +
+			'<span class="ls-crow-ip mono" title="' + esc(ip) + '">' + esc(ip || '--') + '</span>' +
+			'<span class="ls-crow-conn" title="' + esc(conn.title) + '"><span class="ls-crow-conn-ico">' + ICON.ethernet + '</span>' + esc(connTxt) + '</span>' +
+			'<span class="ls-crow-rate' + (active ? ' active' : '') + '" title="下载 ' + fmtRate(down).v + ' ' + fmtRate(down).u + ' · 上传 ' + fmtRate(up).v + ' ' + fmtRate(up).u + '">' +
+			'<span class="ls-spark' + (active ? ' on' : '') + '">' + ICON.wave + '</span>' +
+			'<strong>' + r.v + ' <small>' + r.u + '</small></strong></span>' +
+			'</div>';
+	}).join('');
+	return '<div class="ls-ctable">' + head + body + '</div>';
 }
 
 function kvRow(k, v, mono, copy) {
 	return '<div class="ls-kv"><span class="k">' + esc(k) + '</span><span class="v' + (mono ? ' mono' : '') + (copy ? ' ls-copy' : '') + '"' + (copy ? ' data-copy="' + esc(v) + '" title="点击复制"' : '') + '>' + esc(v || '--') + '</span></div>';
 }
 
-function wanInfoBody(d) {
-	var m = d.main || {};
-	var proto = m.proto ? String(m.proto).toUpperCase() : '--';
-	var gw = '';
+function wanGateway(d) {
+	var m = (d && d.main) || {};
 	if (Array.isArray(m.route)) {
 		var def = m.route.filter(function (r) { return r.target === '0.0.0.0' && r.mask === 0; })[0];
-		if (def) gw = def.nexthop || '';
+		if (def && def.nexthop) return def.nexthop;
 	}
-	if (!gw) gw = (m['ipv4-address'] && m['ipv4-address'][0] && m['ipv4-address'][0].gateway) || '';
+	return (m['ipv4-address'] && m['ipv4-address'][0] && m['ipv4-address'][0].gateway) || '';
+}
+
+function latencyHtml() {
+	var l = state.latency;
+	if (!l || !l.gw)
+		return '<span class="ls-pill" id="ls-latency-val">测速中</span>';
+	if (l.ms == null)
+		return '<span class="ls-pill err" id="ls-latency-val">超时</span>';
+	var cls = l.ms < 50 ? 'ok' : l.ms < 150 ? 'warn' : 'err';
+	var txt = l.ms < 10 ? l.ms.toFixed(1) : l.ms.toFixed(0);
+	return '<span class="ls-pill ' + cls + '" id="ls-latency-val">' + txt + ' ms</span>';
+}
+
+function refreshLatencyDom() {
+	var el = document.getElementById('ls-latency-val');
+	if (el) el.outerHTML = latencyHtml();
+}
+
+function maybeRefreshLatency(d) {
+	var gw = wanGateway(d);
+	if (!gw) return;
+	var now = Date.now();
+	if (state.latency && state.latency.gw === gw && now - state.latency.t < 12000) return;
+	if (state.latencyBusy) return;
+	state.latencyBusy = true;
+	fs.exec('/usr/libexec/lusion-latency', [ gw ]).then(function (res) {
+		var txt = res && res.stdout ? String(res.stdout).trim() : '';
+		var ms = parseFloat(txt);
+		state.latency = { gw: gw, ms: isNaN(ms) ? null : ms, t: Date.now() };
+	}).catch(function () {
+		state.latency = { gw: gw, ms: null, t: Date.now() };
+	}).then(function () {
+		state.latencyBusy = false;
+		refreshLatencyDom();
+	});
+}
+
+function infoRow(ico, k, vHtml, mono, copyVal) {
+	return '<div class="ls-info-row">' +
+		'<span class="ls-info-ico">' + ico + '</span>' +
+		'<span class="k">' + esc(k) + '</span>' +
+		'<span class="v' + (mono ? ' mono' : '') + (copyVal ? ' ls-copy' : '') + '"' + (copyVal ? ' data-copy="' + esc(copyVal) + '" title="点击复制"' : '') + '>' + vHtml + '</span>' +
+		'</div>';
+}
+
+function wanInfoBody(d) {
+	var m = d.main || {};
+	var gw = wanGateway(d);
 	var dns = Array.isArray(m['dns-server']) ? m['dns-server'].join(' / ') : '';
 	var v6src = d.wan6 || {};
 	var v6 = firstAddr(m, 'ipv6-address') || firstAddr(v6src, 'ipv6-address');
-	var pfxList = (Array.isArray(m['ipv6-prefix']) && m['ipv6-prefix'].length) ? m['ipv6-prefix'] : (Array.isArray(v6src['ipv6-prefix']) ? v6src['ipv6-prefix'] : []);
-	var pfx = '';
-	if (pfxList[0]) {
-		var plen = pfxList[0].plen != null ? pfxList[0].plen : pfxList[0].mask;
-		pfx = pfxList[0].address + (plen != null ? ' / ' + plen : '');
-	}
+	var ip4 = firstAddr(m, 'ipv4-address');
+	var escV = function (v) { return esc(v || '--'); };
 
-	return '<div class="ls-rows">' +
-		'<div class="ls-kv"><span class="k">' + (d.isWan ? 'WAN 协议' : '上联协议') + '</span><span class="v"><span class="ls-pill ' + (d.up ? 'ok' : 'err') + '"><i class="ls-dot"></i>' + esc(proto) + '</span></span></div>' +
-		kvRow('IPv4 地址', firstAddr(m, 'ipv4-address'), true, true) +
-		kvRow('默认网关', gw, true, !!gw) +
-		kvRow('DNS 服务器', dns, true, !!dns) +
-		kvRow('IPv6 地址', v6, true, !!v6) +
-		(kvRow('IPv6 前缀', pfx, true, !!pfx)) +
+	return '<div class="ls-info-list">' +
+		infoRow(ICON.globe, 'WAN IPv4', escV(ip4), true, ip4) +
+		infoRow(ICON.pulse, '网关延迟', latencyHtml(), false, '') +
+		infoRow(ICON.dns, 'DNS', escV(dns), true, dns) +
+		infoRow(ICON.wan, 'IPv6', escV(v6), true, v6) +
 		'</div>';
+}
+
+function ponCell(k, v, cls, barCls, widthPct) {
+	var w = Math.max(8, Math.min(100, widthPct || 100));
+	return '<div class="ls-pon-cell">' +
+		'<div class="k">' + esc(k) + '</div>' +
+		'<div class="v ' + (cls || '') + '">' + esc(v) + '</div>' +
+		'<i class="ls-pon-bar ' + barCls + '" style="width:' + w.toFixed(0) + '%"></i></div>';
 }
 
 function ponBody(p) {
@@ -724,28 +973,31 @@ function ponBody(p) {
 	var loss = (rx != null && tx != null) ? tx - rx : null;
 	var rxCls = rx == null ? '' : (rx > -25 ? 'ok' : rx > -28 ? 'warn' : 'err');
 	var fmtN = function (v, unit, d) { return v == null || isNaN(v) ? '--' : Number(v).toFixed(d) + ' ' + unit; };
-	var stateTxt = p.state || '已连接';
-	var okState = /^(o5|o1|up|online|已注册|已连接)$/i.test(String(stateTxt));
+	var stateTxt = String(p.state || '已连接');
+	var okState = /^(o5|o1|up|online|已注册|已连接)$/i.test(stateTxt);
+	var stateLabel = stateTxt;
+	if (/^o[1-5]$/i.test(stateLabel)) stateLabel += ' · 已注册';
 
-	var bars = '';
-	var level = rx == null ? 0 : (rx >= -20 ? 5 : rx >= -23 ? 4 : rx >= -26 ? 3 : rx >= -28 ? 2 : 1);
-	for (var i = 0; i < 5; i++)
-		bars += '<i class="' + (i < level ? 'on' : '') + '"></i>';
+	var rxW = rx == null ? 30 : rx >= -20 ? 100 : rx >= -23 ? 86 : rx >= -26 ? 70 : rx >= -28 ? 54 : 38;
+	var txW = tx == null ? 30 : Math.max(30, Math.min(100, tx / 5 * 100));
+	var lossW = loss == null ? 30 : Math.max(30, Math.min(100, loss / 30 * 100));
+	var tempW = p.temp == null ? 30 : Math.max(28, Math.min(100, Number(p.temp) / 70 * 100));
+	var voltW = p.voltage == null ? 30 : Math.max(28, Math.min(100, Number(p.voltage) / 5 * 100));
 
 	return '<div class="ls-card-head">' +
 		'<div class="ls-card-title"><span class="ls-ico">' + ICON.pon + '</span>PON 光模块' +
-		'<span class="ls-pill ' + (okState ? 'ok' : 'warn') + '" style="margin-left:4px"><i class="ls-dot"></i>' + esc(stateTxt) + '</span></div>' +
-		'<div class="ls-card-tools">' + (p.mode ? '<span class="ls-pill info">' + esc(p.mode) + '</span>' : '') + cardToggle('pon') + '</div>' +
+		'<span class="ls-pill ' + (okState ? 'ok' : 'warn') + '"><i class="ls-dot"></i>' + esc(stateLabel) + '</span></div>' +
+		'<div class="ls-card-tools">' + cardToggle('pon') + '</div>' +
 		'</div>' +
 		'<div class="ls-card-body">' +
-		'<div class="ls-pon-grid">' +
-		'<div class="ls-metric"><div class="k">收光功率</div><div class="v ' + rxCls + '">' + fmtN(rx, 'dBm', 1) + '</div></div>' +
-		'<div class="ls-metric"><div class="k">发光功率</div><div class="v">' + fmtN(tx, 'dBm', 1) + '</div></div>' +
-		'<div class="ls-metric"><div class="k">光衰</div><div class="v">' + fmtN(loss, 'dB', 1) + '</div></div>' +
-		'<div class="ls-metric"><div class="k">模块温度</div><div class="v">' + fmtN(p.temp, '°C', 0) + '</div></div>' +
-		'<div class="ls-metric"><div class="k">模块电压</div><div class="v">' + fmtN(p.voltage, 'V', 1) + '</div></div>' +
+		'<div class="ls-pon-row">' +
+		ponCell('接入模式', p.mode || '--', 'mode', 'blue', 100) +
+		ponCell('收光功率', fmtN(rx, 'dBm', 1), rxCls, 'green', rxW) +
+		ponCell('发光功率', fmtN(tx, 'dBm', 1), '', 'green', txW) +
+		ponCell('光衰', fmtN(loss, 'dB', 1), '', 'green', lossW) +
+		ponCell('模块温度', fmtN(p.temp, '°C', 0), '', 'green', tempW) +
+		ponCell('模块电压', fmtN(p.voltage, 'V', 1), '', 'blue', voltW) +
 		'</div>' +
-		'<div class="ls-pon-foot"><span class="ls-pon-hint">' + esc([p.vendor, p.model].filter(Boolean).join(' ') || '光模块') + '</span><span class="ls-signal" title="光信号强度">' + bars + '</span></div>' +
 		'</div>';
 }
 
@@ -921,15 +1173,50 @@ function refreshPortTip() {
 	positionPortTip(anchor);
 }
 
+function shortLinkSpeed(speed) {
+	var m = String(speed || '').match(/^([0-9.]+)\s*(Gbps|Mbps)/);
+	if (!m) return '';
+	var n = Number(m[1]);
+	if (m[2] === 'Gbps') return m[1] + 'G';
+	if (n >= 1000) return (n / 1000) + 'G';
+	return n + 'M';
+}
+
+function portSubLabel(dev, d, up) {
+	if (/^pon/i.test(dev)) {
+		var mode = d.pon && d.pon.mode ? String(d.pon.mode) : '';
+		if (/xgs|10g/i.test(mode)) return '10G';
+		if (/gpon/i.test(mode)) return '2.5G';
+		if (/epon/i.test(mode)) return '1G';
+		return mode || 'PON';
+	}
+	if (!up) return '未连接';
+	var di = d.devices && d.devices[dev];
+	var link = parseLinkSpeed(di && di.speed);
+	var sh = link ? shortLinkSpeed(link.speed) : '';
+	return sh || '已连接';
+}
+
+function portFillPct(dev, d, up) {
+	if (/^pon/i.test(dev)) return 100;
+	if (!up) return 0;
+	var di = d.devices && d.devices[dev];
+	var link = parseLinkSpeed(di && di.speed);
+	if (!link) return 58;
+	var m = String(link.speed).match(/^([0-9.]+)\s*(Gbps|Mbps)/);
+	if (!m) return 58;
+	var mbps = Number(m[1]) * (m[2] === 'Gbps' ? 1000 : 1);
+	return Math.max(15, Math.min(100, mbps / 2500 * 82));
+}
+
 function portList(d) {
 	var skip = /^(lo|ifb\d*|teql\d*|gre\d*|gretap\d*|sit\d*|ip6tnl\d*|tun\d*|tap\d*|wg\d*|docker\d*|veth.*|br-.*|bond.*|ppp\d*|pppoe.*|rmnet.*)$/i;
 	var all = {};
 	Object.keys(d.devices || {}).forEach(function (n) { all[n] = 1; });
 	Object.keys(d.net || {}).forEach(function (n) { all[n] = 1; });
 	var names = Object.keys(all).filter(function (n) {
-		return !skip.test(n) && n.indexOf('.') < 0;          /* skip VLAN sub-interfaces like pon.41 */
+		return !skip.test(n) && n.indexOf('.') < 0;
 	});
-	// prefer names that look like physical / PON interfaces
 	var phys = names.filter(function (n) { return /^(eth|lan|wan|en|sw|port|usb|pon|gpon|epon|xgs|sfp|ge|xe|mii|ra\d|mt\d|hnat)/i.test(n); });
 	if (phys.length) names = phys;
 	names.sort(function (a, b) {
@@ -946,11 +1233,14 @@ function portList(d) {
 		var isPon = /^pon/i.test(n);
 		var up = portIsUp(n, d);
 		var label = portLabel(n);
-		var stateTxt = up ? '已连接' : '未连接';
-		if (isPon && d.pon && d.pon.state) stateTxt = d.pon.state;
+		var sub = portSubLabel(n, d, up);
+		var pct = portFillPct(n, d, up);
 		var ico = portIcon(n);
 		return '<div class="ls-port' + (up ? ' up' : '') + '" data-port="' + esc(n) + '" tabindex="0" role="button" aria-label="' + esc(label) + ' 接口信息">' +
-			'<span class="ls-port-ico">' + ico + '</span><span class="ls-port-name">' + esc(label) + '</span><span class="ls-port-state">' + esc(stateTxt) + '</span></div>';
+			'<span class="ls-port-ico">' + ico + '</span>' +
+			'<span class="ls-port-name">' + esc(label) + '</span>' +
+			'<span class="ls-port-state">' + esc(sub) + '</span>' +
+			'<span class="ls-port-bar"><i style="width:' + pct.toFixed(0) + '%"></i></span></div>';
 	}).join('') + '</div>';
 }
 
@@ -970,16 +1260,22 @@ return view.extend({
 		root.className = 'ls-dash';
 		root.id = 'ls-dash';
 
+		var protoTxt = d.main && d.main.proto ? String(d.main.proto).toUpperCase() : '--';
 		root.innerHTML =
 			heroHtml(d, homeIp) +
 			kpiHtml(d) +
 			'<div class="ls-grid">' +
 				'<section class="ls-card ls-col-8' + cardOpen('traffic') + '" data-card="traffic">' +
 					'<div class="ls-card-head">' +
-						'<div class="ls-card-title"><span class="ls-ico">' + ICON.traffic + '</span>实时流量<span class="ls-unit" id="ls-traffic-unit"></span></div>' +
-						'<div class="ls-card-tools"><span class="ls-legend"><span><i class="lg-down"></i>下载</span><span><i class="lg-up"></i>上传</span></span>' + cardToggle('traffic') + '</div>' +
+						'<div class="ls-card-title"><span class="ls-ico">' + ICON.traffic + '</span>实时流量</div>' +
+						'<div class="ls-card-tools">' +
+							'<div class="ls-seg" role="tablist" aria-label="时间范围">' +
+								'<button type="button" class="ls-seg-btn' + (state.range === '15m' ? ' active' : '') + '" data-range="15m">15分钟</button>' +
+								'<button type="button" class="ls-seg-btn' + (state.range === 'today' ? ' active' : '') + '" data-range="today">今日</button>' +
+								'<button type="button" class="ls-seg-btn' + (state.range === '7d' ? ' active' : '') + '" data-range="7d">7天</button>' +
+							'</div>' + cardToggle('traffic') + '</div>' +
 					'</div>' +
-					'<div class="ls-card-body" id="ls-traffic-body">' + renderChart(state.samples) + '</div>' +
+					'<div class="ls-card-body" id="ls-traffic-body">' + renderChart(trafficSamples(state.range), state.range) + '</div>' +
 				'</section>' +
 				'<section class="ls-card ls-col-4' + cardOpen('resources') + '" data-card="resources">' +
 					'<div class="ls-card-head">' +
@@ -992,16 +1288,15 @@ return view.extend({
 			'<div class="ls-grid">' +
 				'<section class="ls-card ls-col-8' + cardOpen('clients') + '" data-card="clients">' +
 					'<div class="ls-card-head">' +
-						'<div class="ls-card-title"><span class="ls-ico">' + ICON.clients + '</span>客户端' +
-						'<span class="ls-pill info" id="ls-client-count" style="margin-left:4px">' + d.leases.length + ' 台</span></div>' +
-						'<div class="ls-card-tools">' + cardToggle('clients') + '</div>' +
+						'<div class="ls-card-title"><span class="ls-ico">' + ICON.clients + '</span>客户端</div>' +
+						'<div class="ls-card-tools"><span class="ls-client-stat" title="活跃客户端（有连接或流量） / DHCP 租约总数"><span class="ls-client-stat-ico">' + ICON.refresh + '</span><span id="ls-client-count">' + esc(clientStatText(d)) + '</span></span>' + cardToggle('clients') + '</div>' +
 					'</div>' +
 					'<div class="ls-card-body" id="ls-clients-body">' + clientsBody(d) + '</div>' +
 				'</section>' +
 				'<section class="ls-card ls-col-4' + cardOpen('waninfo') + '" data-card="waninfo">' +
 					'<div class="ls-card-head">' +
 						'<div class="ls-card-title"><span class="ls-ico">' + ICON.globe + '</span>上网信息</div>' +
-						'<div class="ls-card-tools">' + cardToggle('waninfo') + '</div>' +
+						'<div class="ls-card-tools"><span class="ls-pill ' + (d.up ? 'ok' : 'err') + '" id="ls-wan-proto"><i class="ls-dot"></i>' + esc(protoTxt) + '</span>' + cardToggle('waninfo') + '</div>' +
 					'</div>' +
 					'<div class="ls-card-body" id="ls-wan-body">' + wanInfoBody(d) + '</div>' +
 				'</section>' +
@@ -1074,8 +1369,21 @@ return view.extend({
 			}
 		}, true);
 
-		/* collapse buttons */
+		/* collapse buttons + traffic range tabs */
 		root.addEventListener('click', function (ev) {
+			var rbtn = ev.target.closest ? ev.target.closest('[data-range]') : null;
+			if (rbtn) {
+				var rg = rbtn.getAttribute('data-range');
+				if (rg !== state.range) {
+					state.range = rg;
+					root.querySelectorAll('.ls-seg-btn').forEach(function (b) {
+						b.classList.toggle('active', b.getAttribute('data-range') === rg);
+					});
+					var tb = root.querySelector('#ls-traffic-body');
+					if (tb) tb.innerHTML = renderChart(trafficSamples(state.range), state.range);
+				}
+				return;
+			}
 			var btn = ev.target.closest ? ev.target.closest('[data-card-toggle]') : null;
 			if (btn) {
 				var name = btn.getAttribute('data-card-toggle');
@@ -1098,14 +1406,6 @@ return view.extend({
 			}
 		});
 
-		function syncTrafficUnit() {
-			var chart = root.querySelector('#ls-traffic-body .ls-chart');
-			var unitEl = root.querySelector('#ls-traffic-unit');
-			if (chart && unitEl)
-				unitEl.textContent = chart.getAttribute('data-unit') || '';
-		}
-		syncTrafficUnit();
-
 		/* live updates */
 		function update(next) {
 			var $ = function (id) { return root.querySelector('#' + id); };
@@ -1117,11 +1417,15 @@ return view.extend({
 			if ((el = $('ls-kpi-conn'))) el.innerHTML = (next.conn != null ? next.conn : '--') + ' <small>/ ' + (next.connMax != null ? next.connMax : '--') + '</small>';
 			if ((el = $('ls-kpi-connbar')) && next.conn != null && next.connMax) el.style.width = Math.min(100, next.conn / next.connMax * 100).toFixed(1) + '%';
 			if ((el = $('ls-kpi-leases'))) el.innerHTML = next.leases.length + ' <small>台</small>';
-			if ((el = $('ls-client-count'))) el.textContent = next.leases.length + ' 台';
-			if ((el = $('ls-traffic-body'))) { el.innerHTML = renderChart(state.samples); syncTrafficUnit(); }
+			if ((el = $('ls-client-count'))) el.textContent = clientStatText(next);
+			if ((el = $('ls-traffic-body'))) el.innerHTML = renderChart(trafficSamples(state.range), state.range);
 			if ((el = $('ls-resources-body'))) el.innerHTML = resourcesBody(next);
 			if ((el = $('ls-clients-body'))) { el.innerHTML = clientsBody(next); resolveClientIcons(el); }
 			if ((el = $('ls-wan-body'))) el.innerHTML = wanInfoBody(next);
+			if ((el = $('ls-wan-proto'))) {
+				el.className = 'ls-pill ' + (next.up ? 'ok' : 'err');
+				el.innerHTML = '<i class="ls-dot"></i>' + esc(next.main && next.main.proto ? String(next.main.proto).toUpperCase() : '--');
+			}
 			state.d = next;
 			if ((el = $('ls-ports-body'))) { el.innerHTML = portList(next); refreshPortTip(); }
 
