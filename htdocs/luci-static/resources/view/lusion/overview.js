@@ -479,6 +479,159 @@ function resourcesBody(d) {
 	return html;
 }
 
+
+/* ---------- online host device icons (firmware OUI database + type hints) ---------- */
+
+var HOST_SVG = {
+	computer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="4" width="14" height="11" rx="1.5"/><path d="M8.5 15v4m-4 0h8M2 12h13"/><rect x="18" y="3" width="4.5" height="17" rx="1"/><path d="M19.7 6h1.1m-1.1 3h1.1m-.55 7.5h.01"/></svg>',
+	phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="1.5" width="12" height="21" rx="2.5"/><path d="M10 4h4m-3 15.5h2"/></svg>',
+	tv: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="12.5" rx="2"/><path d="M8 20h8M12 16.5V20"/></svg>',
+	camera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="7" width="19" height="12" rx="2.5"/><path d="M8 7l1.5-2.5h5L16 7"/><circle cx="12" cy="13" r="3.4"/></svg>',
+	speaker: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><circle cx="12" cy="14" r="3.4"/><circle cx="12" cy="7" r="1.1"/></svg>',
+	printer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8V3.5h10V8"/><rect x="3.5" y="8" width="17" height="8" rx="2"/><rect x="7" y="13" width="10" height="7.5" rx="1"/></svg>',
+	console: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="7" width="19" height="10" rx="4"/><path d="M7 10v4M5 12h4"/><circle cx="16" cy="11" r=".9" fill="currentColor" stroke="none"/><circle cx="18" cy="13" r=".9" fill="currentColor" stroke="none"/></svg>',
+	nas: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16"/><circle cx="7.5" cy="6" r=".8" fill="currentColor" stroke="none"/><circle cx="7.5" cy="12" r=".8" fill="currentColor" stroke="none"/><circle cx="7.5" cy="18" r=".8" fill="currentColor" stroke="none"/></svg>',
+	iot: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="3"/><circle cx="12" cy="12" r="2.5"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>',
+	router: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="12.5" width="18" height="6.5" rx="2"/><path d="M7 12.5V8M17 12.5V8M4.5 7.5l2-2M19.5 7.5l-2-2"/><circle cx="7.5" cy="15.8" r=".8" fill="currentColor" stroke="none"/><circle cx="10.5" cy="15.8" r=".8" fill="currentColor" stroke="none"/></svg>'
+};
+
+var HOST_SVG_TITLE = {
+	computer: '电脑', phone: '手机', tv: '电视 / 投影', camera: '摄像头',
+	speaker: '智能音箱', printer: '打印机', console: '游戏主机',
+	nas: 'NAS 存储', iot: '智能设备', router: '路由器 / AP'
+};
+
+var hostIconCache = {};
+var ouiLoader = null;
+
+function loadOui() {
+	if (ouiLoader)
+		return ouiLoader;
+	var p = new Promise(function (resolve) {
+		if (window.luciOUI)
+			return resolve(window.luciOUI);
+		var sc = document.createElement('script');
+		sc.src = L.resource('oui/oui.js') + '?v=11';
+		sc.onload = function () { resolve(window.luciOUI || null); };
+		sc.onerror = function () { resolve(null); };
+		document.head.appendChild(sc);
+	});
+	ouiLoader = p.then(function (oui) {
+		if (!oui)
+			return null;
+		return uci.load('oui').catch(function () {}).then(function () {
+			try {
+				if (oui.setDevices)
+					oui.setDevices(uci.sections('oui', 'device'));
+			} catch (e) {}
+			return oui;
+		});
+	});
+	return ouiLoader;
+}
+
+function hostKindFromName(name) {
+	var h = String(name || '').toLowerCase();
+	if (!h) return '';
+	if (/(camera|ipcam|doorbell|webcam|esp32[-_]?cam|摄像)/.test(h)) return 'camera';
+	if (/(soundbox|speaker|homepod|alexa|echo[-_]|soundbar|音箱)/.test(h)) return 'speaker';
+	if (/(\btv\b|television|bravia|webos|mitv|projector|投影|机顶盒|电视)/.test(h) || /(^|[-_])(tv|tcl)([-_0-9]|$)/.test(h)) return 'tv';
+	if (/(printer|epson|brother|\bprint)/.test(h)) return 'printer';
+	if (/(playstation|\bps[45]\b|xbox|nintendo|controller)/.test(h)) return 'console';
+	if (/(fnos|synology|qnap|truenas|openmediavault|\bnas\b)/.test(h)) return 'nas';
+	if (/(iphone|ipad|ipod|android|oppo|vivo|oneplus|realme|meizu|pixel|galaxy|honor|huawei|redmi|find[-_]?x|mobile|phone)/.test(h)) return 'phone';
+	if (/(macbook|imac|thinkpad|desktop|laptop|notebook|workstation|windows|win[-_]|pc[-_])/.test(h)) return 'computer';
+	if (/(mesh|router|repeater|access[-_]?point|openwrt)/.test(h)) return 'router';
+	if (/(esp_|esp32|esp8266|tuya|smart|sensor|plug|bulb|light|switch|waterpur|purifier|vacuum|robot|mijia|miot|gateway)/.test(h)) return 'iot';
+	return '';
+}
+
+function isLocalMac(mac) {
+	var n = String(mac || '').replace(/[^0-9a-f]/gi, '').toUpperCase();
+	if (n.length < 12) return false;
+	return (parseInt(n.slice(0, 2), 16) & 2) !== 0;
+}
+
+function localIcon(kind) {
+	var k = HOST_SVG[kind] ? kind : 'computer';
+	return {
+		html: '<span class="ls-host-svg">' + HOST_SVG[k] + '</span>',
+		title: HOST_SVG_TITLE[k] || ''
+	};
+}
+
+function remoteIcon(res) {
+	return {
+		html: '<img class="ls-host-img" src="' + esc(res.src) + '" alt="" draggable="false">',
+		title: res.title || res.slug || ''
+	};
+}
+
+function pickHostIcon(res, mac, hostname) {
+	var kind = hostKindFromName(hostname);
+	var slug = res && res.slug;
+	var brand = !!(res && res.src && slug && [ 'computer', 'phone', 'fnos', 'router' ].indexOf(slug) < 0);
+
+	/* clearly identifiable device categories win over generic/brand icons */
+	if ([ 'camera', 'speaker', 'tv', 'printer', 'console', 'nas' ].indexOf(kind) >= 0)
+		return localIcon(kind);
+	if (brand)
+		return remoteIcon(res);
+	if (kind)
+		return localIcon(kind);
+	if (slug === 'fnos')
+		return { html: '<img class="ls-host-img" src="' + esc(res.src) + '" alt="" draggable="false">', title: 'fnOS' };
+	if (isLocalMac(mac) || slug === 'phone')
+		return localIcon('phone');
+	return localIcon('computer');
+}
+
+function avatarIconMarkup(ic) {
+	return ic ? ic.html : '';
+}
+
+function applyHostIcon(el, ic) {
+	el.classList.add('has-oui');
+	el.innerHTML = ic.html;
+	el.title = ic.title || '';
+	var img = el.querySelector('img');
+	if (img) {
+		img.addEventListener('error', function () {
+			var mac = (el.getAttribute('data-mac') || '').toUpperCase();
+			delete hostIconCache[mac];
+			applyHostIcon(el, localIcon('computer'));
+		});
+	}
+}
+
+function resolveClientIcons(scope) {
+	var nodes = (scope || document).querySelectorAll('.ls-avatar[data-mac]:not([data-icon-done])');
+	if (!nodes.length)
+		return;
+	loadOui().then(function (oui) {
+		nodes.forEach(function (el) {
+			if (el.getAttribute('data-icon-done'))
+				return;
+			el.setAttribute('data-icon-done', '1');
+			var mac = el.getAttribute('data-mac') || '';
+			var name = el.getAttribute('data-hostname') || '';
+			var key = mac.toUpperCase();
+			var done = function (res) {
+				var ic = pickHostIcon(res, mac, name);
+				hostIconCache[key] = ic;
+				document.querySelectorAll('.ls-avatar[data-mac="' + mac.replace(/"/g, '') + '"]').forEach(function (n) {
+					applyHostIcon(n, ic);
+				});
+			};
+			if (oui && oui.resolve) {
+				oui.resolve(mac, {}).then(done, function () { done(null); });
+			} else {
+				done(null);
+			}
+		});
+	});
+}
+
 function clientsBody(d) {
 	var rows = d.leases.slice(0, 6);
 	if (!rows.length)
@@ -494,8 +647,10 @@ function clientsBody(d) {
 			var left = Number(l.expires);
 			exp = left >= 3600 ? Math.floor(left / 3600) + ' 小时后到期' : Math.max(1, Math.floor(left / 60)) + ' 分钟后到期';
 		}
+		var ic = hostIconCache[String(mac).toUpperCase()];
 		return '<div class="ls-row">' +
-			'<span class="ls-avatar a' + (idx % 5 + 1) + '">' + esc(letter) + '</span>' +
+			'<span class="ls-avatar a' + (idx % 5 + 1) + (ic ? ' has-oui' : '') + '" data-mac="' + esc(mac) + '" data-hostname="' + esc(l.hostname || '') + '"' + (ic ? ' data-icon-done="1" title="' + esc(ic.title || '') + '"' : '') + '>' +
+			(ic ? avatarIconMarkup(ic) : '<span class="ls-avatar-letter">' + esc(letter) + '</span>') + '</span>' +
 			'<div class="ls-row-main"><div class="ls-row-title">' + esc(name) + '</div><div class="ls-row-sub">' + esc(ip || '--') + ' · ' + esc(mac || '--') + '</div></div>' +
 			'<div class="ls-row-side"><strong>' + esc(ip || '—') + '</strong>' + esc(exp) + '</div></div>';
 	}).join('') + '</div>';
@@ -706,7 +861,7 @@ return view.extend({
 			if ((el = $('ls-client-count'))) el.textContent = next.leases.length + ' 台';
 			if ((el = $('ls-traffic-body'))) { el.innerHTML = renderChart(state.samples); syncTrafficUnit(); }
 			if ((el = $('ls-resources-body'))) el.innerHTML = resourcesBody(next);
-			if ((el = $('ls-clients-body'))) el.innerHTML = clientsBody(next);
+			if ((el = $('ls-clients-body'))) { el.innerHTML = clientsBody(next); resolveClientIcons(el); }
 			if ((el = $('ls-wan-body'))) el.innerHTML = wanInfoBody(next);
 			if ((el = $('ls-ports-body'))) el.innerHTML = portList(next);
 
@@ -736,6 +891,7 @@ return view.extend({
 			}).catch(function () {});
 		}, POLL_SECONDS);
 
+		resolveClientIcons(root);
 		return E('div', {}, [ root ]);
 	},
 

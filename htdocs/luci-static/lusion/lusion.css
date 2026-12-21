@@ -1039,6 +1039,20 @@ body.ls-menu-open .ls-mobile-panel { transform: none; opacity: 1; pointer-events
 .ls-avatar.a3 { background: rgba(245, 165, 36, .18); color: #d98b14; }
 .ls-avatar.a4 { background: rgba(139, 92, 246, .16); color: var(--ls-accent-2); }
 .ls-avatar.a5 { background: rgba(34, 197, 94, .16); color: var(--ls-green); }
+.ls-avatar.has-oui {
+	background: #fff;
+	border: 1px solid rgba(15, 27, 45, .08);
+	padding: 5px;
+	box-sizing: border-box;
+	color: #64748b;
+}
+:root[data-darkmode="true"] .ls-avatar.has-oui {
+	background: rgba(255, 255, 255, .93);
+	border-color: rgba(255, 255, 255, .16);
+}
+.ls-avatar .ls-host-img,
+.ls-avatar .ls-host-svg { width: 100%; height: 100%; display: block; object-fit: contain; }
+.ls-avatar .ls-host-svg svg { width: 100%; height: 100%; display: block; }
 .ls-row-main { min-width: 0; flex: 1 1 auto; }
 .ls-row-title { font-size: 13.5px; font-weight: 600; color: var(--ls-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ls-row-sub { font-size: 11.5px; color: var(--ls-text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
