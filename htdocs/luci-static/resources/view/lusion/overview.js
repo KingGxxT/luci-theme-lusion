@@ -252,6 +252,10 @@ function ringSvg(pct, color, label, text) {
 var state = {
 	prevCpu: null,
 	prevNet: null,
+	prevPorts: null,
+	d: null,
+	portTipDev: null,
+	portTipPinned: null,
 	samples: [],
 	pon: null,
 	collapsed: (function () {
@@ -381,6 +385,30 @@ function collect() {
 			state.prevNet = { dev: dev, rx: cnt.rx, tx: cnt.tx, t: now };
 		}
 		if (d.rx == null) { d.rx = null; d.tx = null; }
+
+		/* per physical port rx/tx byte-rate sample for the port hover card */
+		var prevPorts = state.prevPorts || {};
+		var nextPorts = {};
+		d.portRates = {};
+		var allDevs = {};
+		Object.keys(d.devices || {}).forEach(function (n) { allDevs[n] = 1; });
+		Object.keys(d.net || {}).forEach(function (n) { allDevs[n] = 1; });
+		Object.keys(allDevs).forEach(function (name) {
+			var c = devCounter(d.devices, d.net, name);
+			if (!c) return;
+			var pp = prevPorts[name];
+			if (pp) {
+				var pdt = (now - pp.t) / 1000;
+				if (pdt > 0)
+					d.portRates[name] = {
+						rx: Math.max(0, (c.rx - pp.rx) / pdt),
+						tx: Math.max(0, (c.tx - pp.tx) / pdt)
+					};
+			}
+			nextPorts[name] = { rx: c.rx, tx: c.tx, t: now };
+		});
+		state.prevPorts = nextPorts;
+		state.d = d;
 
 		state.pon = d.pon;
 
@@ -721,6 +749,178 @@ function ponBody(p) {
 		'</div>';
 }
 
+function portLabel(n) {
+	if (/^pon$/i.test(n)) return 'PON';
+	var m = String(n).match(/^lan(\d+)$/i);
+	if (m) return 'LAN' + m[1];
+	if (/^usb/i.test(n)) return String(n).toUpperCase().replace(/^USB[_-]?/, 'USB ');
+	return String(n).toUpperCase();
+}
+
+function portIcon(n) {
+	if (/^pon/i.test(n)) return ICON.pon;
+	if (/^usb/i.test(n)) return ICON.usb;
+	return ICON.port;
+}
+
+function portIsUp(n, d) {
+	if (/^pon/i.test(n)) return true;
+	var di = d && d.devices && d.devices[n];
+	return !!(di && di.up && di.carrier !== false);
+}
+
+function parseLinkSpeed(s) {
+	var m = String(s == null ? '' : s).match(/^(\d+)([FH])?/i);
+	if (!m) return null;
+	var n = Number(m[1]);
+	var speed = n >= 10000 ? (n / 1000) + ' Gbps' : n + ' Mbps';
+	var duplex = m[2] === 'F' ? '全双工' : m[2] === 'H' ? '半双工' : '';
+	return { speed: speed, duplex: duplex };
+}
+
+function ifacesForPort(dev, d) {
+	var out = [], seen = {};
+	function add(i) {
+		if (!i || !i.interface || seen[i.interface] || i.interface === 'loopback') return;
+		seen[i.interface] = 1;
+		out.push(i);
+	}
+	(d.ifaces || []).forEach(function (i) {
+		if (!i || i.interface === 'loopback') return;
+		var idev = i.device || '', l3 = i.l3_device || '';
+		var hit = idev === dev || l3 === dev || (idev && idev.split('.')[0] === dev);
+		if (!hit) {
+			var br = d.devices && d.devices[idev];
+			if (br && Array.isArray(br['bridge-members']) && br['bridge-members'].indexOf(dev) >= 0)
+				hit = true;
+		}
+		if (hit) add(i);
+	});
+	/* WAN / WAN6 companions: IPv4 lives on wan, global IPv6 on wan6 */
+	if (out.some(function (i) { return i.interface === 'wan' || i.interface === 'wan6'; })) {
+		(d.ifaces || []).forEach(function (i) {
+			if (i && (i.interface === 'wan' || i.interface === 'wan6')) add(i);
+		});
+	}
+	return out;
+}
+
+function portIps(ifs) {
+	var ips = [], seen = {};
+	ifs.forEach(function (i) {
+		(Array.isArray(i['ipv4-address']) ? i['ipv4-address'] : []).forEach(function (a) {
+			if (a && a.address && !seen[a.address]) { seen[a.address] = 1; ips.push(a.address); }
+		});
+		(Array.isArray(i['ipv6-address']) ? i['ipv6-address'] : []).forEach(function (a) {
+			var v = a && a.address ? String(a.address) : '';
+			if (v && !/^fe80:/i.test(v) && v !== '::' && !seen[v]) { seen[v] = 1; ips.push(v); }
+		});
+	});
+	return ips;
+}
+
+function portTooltipHtml(dev, d) {
+	var di = (d.devices && d.devices[dev]) || {};
+	var isPon = /^pon/i.test(dev);
+	var up = portIsUp(dev, d);
+	var label = portLabel(dev);
+	var stateTxt = (isPon && d.pon && d.pon.state) ? d.pon.state : (up ? '已连接' : '未连接');
+	var link = parseLinkSpeed(di.speed);
+	var speedTxt = link ? (link.speed + (link.duplex ? ' · ' + link.duplex : '')) : (isPon ? ((d.pon && d.pon.mode) || 'PON 光口') : '—');
+
+	if (di.duplex && !link) {
+		var dx = /full/i.test(di.duplex) ? '全双工' : /half/i.test(di.duplex) ? '半双工' : String(di.duplex);
+		speedTxt += ' · ' + dx;
+	}
+
+	var ifs = ifacesForPort(dev, d);
+	var ifTxt = ifs.length ? ifs.map(function (i) { return i.interface + (i.proto ? ' (' + i.proto + ')' : ''); }).join(' / ') : '—';
+	var ips = portIps(ifs);
+	var ipTxt = ips.length ? ips.map(esc).join('<br>') : '—';
+	var rates = (d.portRates && d.portRates[dev]) || null;
+	var rx = fmtRate(rates ? rates.rx : null);
+	var tx = fmtRate(rates ? rates.tx : null);
+	var st = di.statistics || {};
+	var totalTxt = (st.rx_bytes != null || st.tx_bytes != null)
+		? '累计接收 ' + fmtBytes(Number(st.rx_bytes) || 0) + ' · 累计发送 ' + fmtBytes(Number(st.tx_bytes) || 0)
+		: '';
+
+	return '<div class="ls-port-tip-head">' +
+			'<div class="ls-port-tip-title"><span class="ls-ico">' + portIcon(dev) + '</span>' +
+			'<div><strong>' + esc(label) + '</strong><span class="dev">' + esc(dev) + '</span></div></div>' +
+			'<span class="ls-pill ' + (up ? 'ok' : 'err') + '"><i class="ls-dot"></i>' + esc(stateTxt) + '</span>' +
+		'</div>' +
+		'<div class="ls-port-tip-grid">' +
+			'<span class="k">协商速率</span><span class="v">' + esc(speedTxt) + '</span>' +
+			'<span class="k">逻辑接口</span><span class="v">' + esc(ifTxt) + '</span>' +
+			'<span class="k">IP 地址</span><span class="v mono">' + ipTxt + '</span>' +
+			'<span class="k">MAC 地址</span><span class="v mono">' + esc(di.macaddr || '—') + '</span>' +
+			(di.mtu ? '<span class="k">MTU</span><span class="v">' + esc(di.mtu) + '</span>' : '') +
+		'</div>' +
+		'<div class="ls-port-tip-rates">' +
+			'<div class="ls-port-tip-rate down"><span class="k">' + ICON.down + '实时下载</span><strong>' + rx.v + ' <small>' + rx.u + '</small></strong></div>' +
+			'<div class="ls-port-tip-rate up"><span class="k">' + ICON.up + '实时上传</span><strong>' + tx.v + ' <small>' + tx.u + '</small></strong></div>' +
+		'</div>' +
+		'<div class="ls-port-tip-foot"><span>' + (rates ? '实时速率每 3 秒刷新' : '速率采样中…') + '</span><span>' + esc(totalTxt) + '</span></div>';
+}
+
+function ensurePortTip() {
+	var tip = document.getElementById('ls-port-tip');
+	if (!tip) {
+		tip = document.createElement('div');
+		tip.id = 'ls-port-tip';
+		tip.className = 'ls-port-tip';
+		tip.setAttribute('role', 'tooltip');
+		tip.hidden = true;
+		document.body.appendChild(tip);
+	}
+	return tip;
+}
+
+function positionPortTip(anchor) {
+	var tip = document.getElementById('ls-port-tip');
+	if (!tip || tip.hidden || !anchor) return;
+	var r = anchor.getBoundingClientRect();
+	var tw = tip.offsetWidth, th = tip.offsetHeight;
+	var vw = window.innerWidth, vh = window.innerHeight;
+	var left = Math.round(Math.max(12, Math.min(vw - tw - 12, r.left + r.width / 2 - tw / 2)));
+	var top = Math.round(r.top - th - 10);
+	if (top < 8) {
+		var below = Math.round(r.bottom + 10);
+		top = (below + th <= vh - 8) ? below : Math.round(Math.max(8, vh - th - 8));
+	}
+	tip.style.left = left + 'px';
+	tip.style.top = top + 'px';
+}
+
+function showPortTip(dev, anchor) {
+	if (!state.d) return;
+	var tip = ensurePortTip();
+	state.portTipDev = dev;
+	tip.innerHTML = portTooltipHtml(dev, state.d);
+	tip.hidden = false;
+	positionPortTip(anchor);
+}
+
+function hidePortTip() {
+	state.portTipDev = null;
+	state.portTipPinned = null;
+	var tip = document.getElementById('ls-port-tip');
+	if (tip) tip.hidden = true;
+}
+
+function refreshPortTip() {
+	if (!state.portTipDev) return;
+	var tip = document.getElementById('ls-port-tip');
+	var anchor = document.querySelector('#ls-ports-body .ls-port[data-port="' + state.portTipDev + '"]');
+	if (!tip || tip.hidden || !anchor) {
+		if (!anchor) hidePortTip();
+		return;
+	}
+	tip.innerHTML = portTooltipHtml(state.portTipDev, state.d);
+	positionPortTip(anchor);
+}
+
 function portList(d) {
 	var skip = /^(lo|ifb\d*|teql\d*|gre\d*|gretap\d*|sit\d*|ip6tnl\d*|tun\d*|tap\d*|wg\d*|docker\d*|veth.*|br-.*|bond.*|ppp\d*|pppoe.*|rmnet.*)$/i;
 	var all = {};
@@ -744,13 +944,13 @@ function portList(d) {
 
 	return '<div class="ls-ports">' + names.map(function (n) {
 		var isPon = /^pon/i.test(n);
-		var di = d.devices && d.devices[n];
-		var up = isPon ? true : !!(di && di.up && di.carrier !== false);
-		var label = n.toUpperCase();
-		var state = up ? '已连接' : '未连接';
-		if (isPon && d.pon && d.pon.state) state = d.pon.state;
-		var ico = isPon ? ICON.pon : (/^usb/i.test(n) ? ICON.usb : ICON.port);
-		return '<div class="ls-port' + (up ? ' up' : '') + '"><span class="ls-port-ico">' + ico + '</span><span class="ls-port-name">' + esc(label) + '</span><span class="ls-port-state">' + esc(state) + '</span></div>';
+		var up = portIsUp(n, d);
+		var label = portLabel(n);
+		var stateTxt = up ? '已连接' : '未连接';
+		if (isPon && d.pon && d.pon.state) stateTxt = d.pon.state;
+		var ico = portIcon(n);
+		return '<div class="ls-port' + (up ? ' up' : '') + '" data-port="' + esc(n) + '" tabindex="0" role="button" aria-label="' + esc(label) + ' 接口信息">' +
+			'<span class="ls-port-ico">' + ico + '</span><span class="ls-port-name">' + esc(label) + '</span><span class="ls-port-state">' + esc(stateTxt) + '</span></div>';
 	}).join('') + '</div>';
 }
 
@@ -815,6 +1015,65 @@ return view.extend({
 				'<div class="ls-card-body" id="ls-ports-body">' + portList(d) + '</div>' +
 			'</section>';
 
+		/* physical port hover / focus / tap info card */
+		function portFromEvent(ev) {
+			return (ev.target && ev.target.closest) ? ev.target.closest('.ls-port') : null;
+		}
+		root.addEventListener('mouseover', function (ev) {
+			var p = portFromEvent(ev);
+			if (!p) return;
+			var dev = p.getAttribute('data-port');
+			if (state.portTipPinned && state.portTipPinned !== dev) return;
+			showPortTip(dev, p);
+		});
+		root.addEventListener('mouseout', function (ev) {
+			var p = portFromEvent(ev);
+			if (!p) return;
+			if (ev.relatedTarget && p.contains(ev.relatedTarget)) return;
+			if (state.portTipPinned) return;
+			if (state.portTipDev === p.getAttribute('data-port')) hidePortTip();
+		});
+		root.addEventListener('focusin', function (ev) {
+			var p = portFromEvent(ev);
+			if (!p) return;
+			var dev = p.getAttribute('data-port');
+			if (state.portTipPinned && state.portTipPinned !== dev) return;
+			showPortTip(dev, p);
+		});
+		root.addEventListener('focusout', function (ev) {
+			var p = portFromEvent(ev);
+			if (!p || state.portTipPinned) return;
+			if (state.portTipDev === p.getAttribute('data-port')) hidePortTip();
+		});
+		root.addEventListener('click', function (ev) {
+			var p = portFromEvent(ev);
+			if (!p) return;
+			var dev = p.getAttribute('data-port');
+			if (state.portTipPinned === dev) {
+				hidePortTip();
+			} else {
+				state.portTipPinned = dev;
+				showPortTip(dev, p);
+			}
+		});
+		document.addEventListener('click', function (ev) {
+			if (!state.portTipPinned) return;
+			if (ev.target && ev.target.closest && ev.target.closest('.ls-port')) return;
+			hidePortTip();
+		});
+		window.addEventListener('resize', function () {
+			if (state.portTipDev) {
+				var a = document.querySelector('#ls-ports-body .ls-port[data-port="' + state.portTipDev + '"]');
+				if (a) positionPortTip(a); else hidePortTip();
+			}
+		});
+		window.addEventListener('scroll', function () {
+			if (state.portTipDev) {
+				var a = document.querySelector('#ls-ports-body .ls-port[data-port="' + state.portTipDev + '"]');
+				if (a) positionPortTip(a); else hidePortTip();
+			}
+		}, true);
+
 		/* collapse buttons */
 		root.addEventListener('click', function (ev) {
 			var btn = ev.target.closest ? ev.target.closest('[data-card-toggle]') : null;
@@ -863,7 +1122,8 @@ return view.extend({
 			if ((el = $('ls-resources-body'))) el.innerHTML = resourcesBody(next);
 			if ((el = $('ls-clients-body'))) { el.innerHTML = clientsBody(next); resolveClientIcons(el); }
 			if ((el = $('ls-wan-body'))) el.innerHTML = wanInfoBody(next);
-			if ((el = $('ls-ports-body'))) el.innerHTML = portList(next);
+			state.d = next;
+			if ((el = $('ls-ports-body'))) { el.innerHTML = portList(next); refreshPortTip(); }
 
 			var ponCard = $('ls-pon-card');
 			if (ponCard) {
