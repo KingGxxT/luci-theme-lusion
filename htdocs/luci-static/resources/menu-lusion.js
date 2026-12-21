@@ -640,11 +640,22 @@ return baseclass.extend({
 				.then(function () { return callUciCommit('luci'); })
 				.then(function () {
 					/* POST to the current URL forces a network reload without cache
-					   and keeps the address bar clean */
+					   and keeps the address bar clean. When leaving Lusion from its
+					   custom overview, land on the standard overview instead so the
+					   new theme does not render Lusion-only dashboard markup. */
 					try {
+						var action = window.location.href.split('#')[0];
+						var curPath = '';
+						try { curPath = new URL(action).pathname; } catch (err) {}
+						var isLusionHome = /\/admin\/lusion\/overview\/?$/.test(curPath);
+						var targetIsLusion = /\/luci-static\/lusion\/?$/.test(path);
+						if (isLusionHome && !targetIsLusion) {
+							var scriptname = (window.L && window.L.env && window.L.env.scriptname) || '/cgi-bin/luci';
+							action = scriptname.replace(/\/$/, '') + '/admin/status/overview';
+						}
 						var form = document.createElement('form');
 						form.method = 'post';
-						form.action = window.location.href.split('#')[0];
+						form.action = action;
 						form.style.display = 'none';
 						var token = document.createElement('input');
 						token.type = 'hidden';

@@ -97,17 +97,51 @@
 		initTableScroll();
 	}
 
+	function isLumenPage() {
+		return /\/admin\/services\/lumen(?:\/|$)/.test(window.location.pathname);
+	}
+
+	/* Lumen uses LuCI GridSection tables with many columns. On phones turn each row into a
+	   labeled card so all fields and the row actions stay visible without sideways scrolling. */
+	function decorateLumenTables(root) {
+		var lumen = isLumenPage();
+		if (document.body)
+			document.body.classList.toggle('ls-lumen', lumen);
+		if (!lumen)
+			return;
+		var tables = root.querySelectorAll('table.cbi-section-table');
+		for (var i = 0; i < tables.length; i++) {
+			var t = tables[i];
+			t.classList.add('ls-card-table');
+			var ths = [];
+			var th = t.querySelectorAll('thead th');
+			for (var h = 0; h < th.length; h++)
+				ths.push((th[h].textContent || '').trim());
+			var rows = t.querySelectorAll('tbody tr.cbi-section-table-row');
+			for (var r = 0; r < rows.length; r++) {
+				var cells = rows[r].children;
+				for (var c = 0; c < cells.length; c++) {
+					if (cells[c].tagName === 'TD')
+						cells[c].setAttribute('data-label', ths[c] || '');
+				}
+			}
+		}
+	}
+
 	/* LuCI CBI tables are wider than a phone screen; wrap them so they can scroll sideways
 	   instead of being clipped. Runs on initial load and whenever LuCI swaps the page view. */
 	function wrapTables() {
 		var root = document.getElementById('maincontent');
 		if (!root)
 			return;
-		if (window.innerWidth > 900)
+		decorateLumenTables(root);
+		if (document.documentElement.clientWidth > 900)
 			return;
 		var tables = root.querySelectorAll('.table');
 		for (var i = 0; i < tables.length; i++) {
 			var t = tables[i];
+			if (t.classList.contains('ls-card-table'))
+				continue;
 			var par = t.parentNode;
 			if (!par || (par.classList && par.classList.contains('ls-table-scroll')))
 				continue;
