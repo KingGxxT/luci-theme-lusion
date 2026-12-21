@@ -516,15 +516,24 @@ body.ls-body ::-webkit-scrollbar-thumb { background: var(--ls-track); border-rad
 	gap: 6px;
 }
 .ls-indicators [data-indicator] {
-	width: 34px;
+	width: auto;
+	min-width: 34px;
 	height: 34px;
-	border-radius: 50%;
-	background: var(--ls-glass);
+	padding: 0 12px;
+	border-radius: 11px;
+	background-color: var(--ls-glass);
 	border: 1px solid var(--ls-card-border);
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
 	background-size: 18px 18px;
+	color: var(--ls-text);
+	font-family: inherit;
+	font-size: 12.5px;
+	font-weight: 600;
+	line-height: 1;
+	white-space: nowrap;
+	cursor: pointer;
 }
 
 .ls-content {
@@ -984,12 +993,21 @@ body.ls-menu-open .ls-mobile-panel { transform: none; opacity: 1; pointer-events
 .ls-pon-hint { font-size: 11px; color: var(--ls-text-3); letter-spacing: .2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ls-signal {
 	display: inline-flex;
-	gap: 4px;
-	width: 110px;
+	align-items: flex-end;
+	gap: 3px;
+	height: 15px;
 	flex: none;
-	height: 6px;
 }
-.ls-signal i { flex: 1; border-radius: 3px; background: var(--ls-track); }
+.ls-signal i {
+	width: 4px;
+	height: 6px;
+	border-radius: 2px;
+	background: var(--ls-track);
+}
+.ls-signal i:nth-child(2) { height: 8px; }
+.ls-signal i:nth-child(3) { height: 10px; }
+.ls-signal i:nth-child(4) { height: 12.5px; }
+.ls-signal i:nth-child(5) { height: 15px; }
 .ls-signal i.on { background: var(--ls-green); }
 
 /* Physical ports */
@@ -1552,7 +1570,7 @@ body.ls-login-body[data-gradient="3"] .ls-login-gradient {
 	.ls-mobile-brand { display: inline-flex; }
 	.ls-crumb { display: none; }
 	.ls-mode { display: none; }
-	.ls-indicators [data-indicator] { width: 32px; height: 32px; }
+	.ls-indicators [data-indicator] { height: 32px; min-width: 32px; padding: 0 11px; border-radius: 10px; font-size: 12px; }
 
 	.ls-dash { gap: 12px; }
 	.ls-hero { padding: 14px; gap: 10px; }

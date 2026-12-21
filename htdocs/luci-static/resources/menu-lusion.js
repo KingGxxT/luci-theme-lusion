@@ -38,27 +38,72 @@ var ICONS = {
 	software: SVG_OPEN + '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12 4 7.5M12 12l8-4.5M12 12v9"/>' + SVG_CLOSE,
 	mount: SVG_OPEN + '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 15h18"/><path d="M7 18h.01M10.5 18h.01"/>' + SVG_CLOSE,
 	terminal: SVG_OPEN + '<path d="m5 7 5 5-5 5M12 17h7"/>' + SVG_CLOSE,
+	overview: SVG_OPEN + '<path d="M4 18a8 8 0 1 1 16 0"/><path d="m12 18 4-6"/>' + SVG_CLOSE,
+	processes: SVG_OPEN + '<rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 3v3M14 3v3M10 18v3M14 18v3M3 10h3M3 14h3M18 10h3M18 14h3"/>' + SVG_CLOSE,
+	realtime: SVG_OPEN + '<path d="M4 19V5M4 19h16"/><path d="m7 15 3-4 3 3 4-6"/>' + SVG_CLOSE,
+	wireguard: SVG_OPEN + '<rect x="3" y="7" width="18" height="10" rx="2"/><circle cx="8.5" cy="12" r="2"/><path d="M13 12h5"/>' + SVG_CLOSE,
+	routes: SVG_OPEN + '<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h6a3 3 0 0 0 3-3V7"/>' + SVG_CLOSE,
+	swap: SVG_OPEN + '<path d="M4 8h13m0 0-3-3m3 3-3 3M20 16H7m0 0 3-3m-3 3 3 3"/>' + SVG_CLOSE,
+	wrench: SVG_OPEN + '<path d="M14.5 6.5a4 4 0 0 0 5 5L11 20a2.1 2.1 0 0 1-3-3L16.5 8.5"/><path d="M14.5 6.5 17 4"/>' + SVG_CLOSE,
+	pon: SVG_OPEN + '<circle cx="6" cy="12" r="2.2"/><path d="M8.2 12H14a3 3 0 1 0-3-3"/><path d="M14 12h6"/>' + SVG_CLOSE,
+	iptv: SVG_OPEN + '<rect x="3" y="5" width="18" height="13" rx="2"/><path d="m8 21 4-3 4 3"/>' + SVG_CLOSE,
+	mesh: SVG_OPEN + '<circle cx="12" cy="5" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/><path d="M10.7 6.6 6.3 16M13.3 6.6l4.4 9.4M7 18h10"/>' + SVG_CLOSE,
+	cloud: SVG_OPEN + '<path d="M7 18h10a4 4 0 0 0 .8-7.9A6 6 0 0 0 6.2 9.6 4.2 4.2 0 0 0 7 18z"/>' + SVG_CLOSE,
+	prism: SVG_OPEN + '<path d="M12 3 3 19h18z"/><path d="M12 3v16"/>' + SVG_CLOSE,
+	palette: SVG_OPEN + '<path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-.9 2-1.8 0-1.5-1.8-1.7-1.8-3 0-1 .8-1.7 2-1.7H17a4.5 4.5 0 0 0 4.5-4.5C21.5 6 17.2 3 12 3z"/><circle cx="7.5" cy="11" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="7" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="7" r="1" fill="currentColor" stroke="none"/>' + SVG_CLOSE,
+	play: SVG_OPEN + '<path d="M7 5v14l11-7z"/>' + SVG_CLOSE,
+	clock: SVG_OPEN + '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>' + SVG_CLOSE,
+	leds: SVG_OPEN + '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/>' + SVG_CLOSE,
+	chip: SVG_OPEN + '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/>' + SVG_CLOSE,
+	download: SVG_OPEN + '<path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 19h16"/>' + SVG_CLOSE,
+	timer: SVG_OPEN + '<circle cx="12" cy="13" r="7"/><path d="M12 10v3l2 2M9 2h6M12 2v3"/>' + SVG_CLOSE,
+	nodes: SVG_OPEN + '<circle cx="6" cy="7" r="2"/><circle cx="18" cy="7" r="2"/><circle cx="12" cy="18" r="2"/><path d="M8 8l3 8M16 8l-3 8"/>' + SVG_CLOSE,
 	reboot: SVG_OPEN + '<path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/>' + SVG_CLOSE,
 	logout: SVG_OPEN + '<path d="M10 4H5v16h5"/><path d="M14 8l4 4-4 4M8 12h10"/>' + SVG_CLOSE,
 	dot: SVG_OPEN + '<circle cx="12" cy="12" r="4"/>' + SVG_CLOSE
 };
 
 var ICON_MATCH = [
+	// child pages: text is "group/child title", so match with the leading slash to avoid
+	// confusing a child with a group of the same keyword (e.g. network/network vs network group)
+	[ /\/overview|概览/, 'overview' ],
+	[ /\/processes|进程/, 'processes' ],
+	[ /\/realtime|实时信息/, 'realtime' ],
+	[ /wireguard/i, 'wireguard' ],
+	[ /\/routes|路由/, 'routes' ],
+	[ /\/switch|交换机/, 'swap' ],
+	[ /\/diagnostics|诊断/, 'wrench' ],
+	[ /\/wireless|无线/, 'wireless' ],
+	[ /\/dhcp/i, 'dhcp' ],
+	[ /\/dns|动态域名/i, 'cloud' ],
+	[ /zte-pon|\/pon|pon|光模块/i, 'pon' ],
+	[ /iptv/i, 'iptv' ],
+	[ /mesh|组网/i, 'mesh' ],
+	[ /sqm/i, 'overview' ],
+	[ /prism|路由与地理库/i, 'prism' ],
+	[ /lumen/i, 'cloud' ],
+	[ /natmap|portfwd|端口转发|反向代理/i, 'nodes' ],
+	[ /design|theme|主题|外观/i, 'palette' ],
+	[ /cpufreq/i, 'chip' ],
+	[ /crontab|scheduled|计划/i, 'timer' ],
+	[ /leds|\/led/i, 'leds' ],
+	[ /flash|backup|备份|固件/i, 'download' ],
+	[ /startup|启动/i, 'play' ],
+	[ /ttyd|terminal|终端/i, 'terminal' ],
+	[ /reboot|restart|重启/i, 'reboot' ],
+	[ /\/admin|password|管理权|密码/i, 'admin' ],
+	[ /software|package|软件包/i, 'software' ],
+	[ /\/mounts|mount|挂载/i, 'mount' ],
+	[ /\/logs|log|日志/i, 'logs' ],
+	[ /firewall|防火墙/i, 'firewall' ],
+	[ /\/network|interface|接口/i, 'network' ],
+	// groups / fallback by title
 	[ /dashboard|home|overviewhome/i, 'home' ],
-	[ /status/i, 'status' ],
-	[ /system/i, 'system' ],
-	[ /service/i, 'services' ],
+	[ /status|状态/i, 'status' ],
+	[ /system|系统/i, 'system' ],
+	[ /service|服务/i, 'services' ],
 	[ /vpn/i, 'vpn' ],
-	[ /firewall/i, 'firewall' ],
-	[ /wireless|wifi|wlan|radio/i, 'wireless' ],
-	[ /dhcp|dns|host/i, 'dhcp' ],
-	[ /route|network|interface/i, 'network' ],
-	[ /log/i, 'logs' ],
-	[ /admin|password|user/i, 'admin' ],
-	[ /software|package/i, 'software' ],
-	[ /mount|disk|storage/i, 'mount' ],
-	[ /terminal|command/i, 'terminal' ],
-	[ /reboot|restart/i, 'reboot' ],
+	[ /network|网络/i, 'network' ],
 	[ /logout/i, 'logout' ]
 ];
 
@@ -68,8 +113,8 @@ function esc(s) {
 	});
 }
 
-function iconFor(node) {
-	var t = String(node.name || '') + ' ' + String(node.title || '');
+function iconFor(node, parent) {
+	var t = (parent ? String(parent) + '/' : '') + String(node.name || '') + ' ' + String(node.title || '');
 	for (var i = 0; i < ICON_MATCH.length; i++)
 		if (ICON_MATCH[i][0].test(t))
 			return ICONS[ICON_MATCH[i][1]];
@@ -170,7 +215,7 @@ return baseclass.extend({
 				'class': 'ls-item' + (active ? ' active' : ''),
 				'href': firstUrl(child, baseParts.concat([ child.name ]))
 			}, [
-				spanHtml('ls-ico', iconFor(child)),
+				spanHtml('ls-ico', iconFor(child, group.name)),
 				E('span', { 'class': 'ls-gtitle' }, [ _(child.title) ])
 			]);
 			ul.appendChild(E('li', {}, [ a ]));

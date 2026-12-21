@@ -524,7 +524,7 @@ function ponBody(p) {
 	var okState = /^(o5|o1|up|online|已注册|已连接)$/i.test(String(stateTxt));
 
 	var bars = '';
-	var level = rx == null ? 0 : Math.max(0, Math.min(5, Math.round((rx + 30) / 5)));
+	var level = rx == null ? 0 : (rx >= -20 ? 5 : rx >= -23 ? 4 : rx >= -26 ? 3 : rx >= -28 ? 2 : 1);
 	for (var i = 0; i < 5; i++)
 		bars += '<i class="' + (i < level ? 'on' : '') + '"></i>';
 
