@@ -28,6 +28,14 @@
 	}
 	const wallpapers_json = replace(sprintf('%J', wallpapers), /</g, '\\u003c');
 
+	let lusion_css_v = 'dev';
+	const ver_raw = trim(fs.readfile('/usr/share/lusion/version') ?? '');
+	if (match(ver_raw, /^[0-9A-Za-z._-]{1,40}$/))
+		lusion_css_v = ver_raw;
+	const css_st = fs.stat('/www' + media + '/lusion.css');
+	if (css_st?.mtime)
+		lusion_css_v += '-' + css_st.mtime;
+
 	http.prepare_content('text/html; charset=UTF-8');
 -%}
 <!DOCTYPE html>
@@ -49,7 +57,7 @@
 				} catch (e) {}
 			})();
 		</script>
-		<link rel="stylesheet" href="{{ media }}/lusion.css">
+		<link rel="stylesheet" href="{{ media }}/lusion.css?v={{ lusion_css_v }}">
 	</head>
 	<body class="ls-login-body" data-gradient="0">
 		<div class="ls-login-bg" aria-hidden="true">

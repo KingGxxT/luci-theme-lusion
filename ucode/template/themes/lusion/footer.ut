@@ -3,10 +3,21 @@
 -#}
 
 {%
-	import { readfile } from 'fs';
+	import { readfile, stat } from 'fs';
 	let lusion_version = trim(readfile('/usr/share/lusion/version') ?? '');
 	if (!match(lusion_version, /^[0-9A-Za-z._-]{1,40}$/))
 		lusion_version = 'dev';
+
+	/* file mtimes bust static asset caches even when the version stays the same */
+	let lusion_js_v = lusion_version;
+	const js_st = stat('/www' + media + '/lusion.js');
+	if (js_st?.mtime)
+		lusion_js_v = lusion_version + '-' + js_st.mtime;
+
+	let lusion_res_v = lusion_version;
+	const menu_st = stat('/www/luci-static/resources/menu-lusion.js');
+	if (menu_st?.mtime)
+		lusion_res_v += '-' + menu_st.mtime;
 -%}
 
 		{% if (!blank_page): %}
@@ -31,8 +42,8 @@
 
 		<nav class="ls-dock" id="ls-dock" aria-label="分组导航"></nav>
 
-		<script src="{{ media }}/lusion.js?v={{ lusion_version }}"></script>
-		<script>if (window.L && L.env) L.env.resource_version = (L.env.resource_version || '') + '-lusion{{ lusion_version }}';</script>
+		<script src="{{ media }}/lusion.js?v={{ lusion_js_v }}"></script>
+		<script>if (window.L && L.env) L.env.resource_version = (L.env.resource_version || '') + '-lusion{{ lusion_res_v }}';</script>
 		<script>L.require('menu-lusion')</script>
 		{% endif %}
 	</body>
